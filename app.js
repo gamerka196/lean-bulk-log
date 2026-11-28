@@ -724,7 +724,8 @@ function openQty({ food, entry }) {
 
 /* ---------- LABEL SCANNER (photo -> proxy -> Claude -> pre-filled food form) ---------- */
 const SCAN_KEY = 'lbl.scan'; // kept outside the main state so the token never lands in backups
-const scanCfg = () => { try { return JSON.parse(localStorage.getItem(SCAN_KEY)) || {}; } catch (e) { return {}; } };
+const DEFAULT_PROXY = 'https://lean-bulk-log-scan.lbl-tracker.workers.dev'; // the address is not a secret: the proxy still needs your token and only answers this app
+const scanCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(SCAN_KEY)) || {}; } catch (e) { c = {}; } if (!c.url) c.url = DEFAULT_PROXY; return c; };
 const setScanCfg = (c) => { try { localStorage.setItem(SCAN_KEY, JSON.stringify(c)); } catch (e) { toast('Could not save scanner settings'); } };
 const scanReady = () => { const c = scanCfg(); return !!(c.url && c.token); };
 
@@ -754,7 +755,7 @@ function scannedToForm(x) {
 
 function scanSetupSheet() {
   openLayer(`<div class="sheet-title">Set up the AI features</div>
-    <div class="muted" style="margin:6px 0 12px">Label scanning and the coach need a small proxy that holds your Claude API key (one-time setup, steps in the README). Then paste its address and your app token under <b>Settings → AI proxy</b>.</div>
+    <div class="muted" style="margin:6px 0 12px">Label scanning and the coach need a small proxy that holds your Claude API key (one-time setup, steps in the README). The address is already filled in; paste your app token under <b>Settings → AI proxy</b>, then tap <b>Test connection</b>.</div>
     <div class="btn-row"><button class="btn" data-act="close-layer">Not now</button><button class="btn primary" data-act="scan-go-settings">Open settings</button></div>`);
 }
 
