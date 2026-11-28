@@ -408,6 +408,69 @@ function checkinsSheet() {
     <div class="muted small" style="margin-top:10px">If strength drops on several main lifts for 2+ weeks, your sheet says add 100–150 kcal from carbs on lifting days. Calories: lifting ${fmtK(p.lift.k)} · off ${fmtK(p.off.k)}.</div>`);
 }
 
+/* ---------- DEXA SCANS: body composition over time, as on the sheet's DEXA tab ---------- */
+const dexaList = () => S.dexa.slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+const numOrNull = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
+/* fat mass = weight x body fat unless you typed it; FFMI uses fat-free mass in kg and your height (height-adjusted like your report, +6.3 x (1.80 - height in m)) */
+function dexaCalc(sc, baseSc) {
+  const p = S.plan || {}, h = (p.heightCm || 0) / 100;
+  const fatOf = (x) => (x && x.fat != null ? x.fat : x && x.weight && x.bf != null ? x.weight * x.bf / 100 : null);
+  const fat = fatOf(sc), bf0 = baseSc && baseSc !== sc ? baseSc : null;
+  return {
+    fat, ffmi: h && sc.ffm ? sc.ffm / 2.20462 / (h * h) + 6.3 * (1.8 - h) : null,
+    toTarget: p.ffmTarget && sc.ffm ? p.ffmTarget - sc.ffm : null,
+    dFat: bf0 && fat != null && fatOf(bf0) != null ? fat - fatOf(bf0) : null, dFfm: bf0 && sc.ffm && bf0.ffm ? sc.ffm - bf0.ffm : null,
+  };
+}
+function dexaSheet() {
+  const list = dexaList(), base = list[0], p = S.plan || {}, today = todayStr();
+  const sgn = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+  const rows = list.slice().reverse().map((sc) => {
+    const c = dexaCalc(sc, base), noisy = (c.dFat != null && Math.abs(c.dFat) < 4) && (c.dFfm != null && Math.abs(c.dFfm) < 4);
+    return `<button class="row" data-act="dexa-edit" data-id="${sc.id}" style="align-items:flex-start"><div class="row-main"><div class="name">${dayName(sc.date, { month: 'short', day: 'numeric', year: 'numeric' })}${sc === base ? ' <span class="muted small">baseline</span>' : ''}</div>
+      <div class="sub">${sc.weight ? `${fmt(sc.weight)} lb` : ''}${sc.bf != null ? ` · ${fmt(sc.bf)}% fat` : ''}${c.fat != null ? ` · fat ${fmt(c.fat)} lb` : ''}${sc.ffm ? ` · fat-free ${fmt(sc.ffm)} lb` : ''}${sc.lst ? ` · lean soft ${fmt(sc.lst)}` : ''}${sc.visceral != null ? ` · visceral ${fmtK(sc.visceral)} g` : ''}</div>
+      <div class="sub">${c.ffmi != null ? `FFMI ${fmt(c.ffmi)}` : ''}${c.toTarget != null ? ` · ${fmt(c.toTarget)} lb of fat-free mass to your ${fmt(p.ffmTarget)} lb target` : ''}</div>
+      ${c.dFat != null ? `<div class="sub" style="color:var(--text)">Since baseline: fat ${sgn(c.dFat)} lb · fat-free ${c.dFfm != null ? sgn(c.dFfm) : '–'} lb${noisy ? ' <span class="muted">(changes under about 4 lb can be noise)</span>' : ''}</div>` : ''}
+      ${sc.note ? `<div class="sub">${esc(sc.note)}</div>` : ''}</div><span class="muted">›</span></button>`;
+  }).join('') || '<div class="empty">No scans yet.</div>';
+  const planned = p.checkinScan && !list.some((x) => x.date >= p.checkinScan)
+    ? `<div class="advice ok"><b>Planned check-in scan: ${dayName(p.checkinScan, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</b>${p.checkinScan >= today ? ` · in ${Math.round((parseYmd(p.checkinScan) - parseYmd(today)) / 864e5)} days` : ' · now due'}<div class="small muted" style="margin-top:4px">Same place, same machine, morning, fasted, no training before.</div>${p.scanGoal ? `<div class="small muted" style="margin-top:6px">${esc(p.scanGoal)}</div>` : ''}</div>` : '';
+  openLayer(`<div class="sheet-title">DEXA scans</div><div class="muted small">Same place, same machine, morning, fasted. Changes under about 4 lb of fat or lean can be measurement noise.</div>
+    ${planned}<div class="list" style="margin:10px 0 0">${rows}</div><button class="btn primary block" data-act="dexa-add" style="margin-top:10px">Add a scan</button>`);
+}
+function dexaForm(id) {
+  const sc = id ? S.dexa.find((x) => x.id === id) : null; if (id && !sc) return;
+  const lastW = Object.keys(S.weights).sort().pop();
+  const v = (x) => (x == null ? '' : x);
+  const el = openLayer(`<div class="sheet-title">${sc ? 'Edit scan' : 'Add a scan'}</div>
+    <div class="grid2" style="margin-top:10px"><div class="field"><label>Date</label><input id="dx-date" type="date" value="${sc ? sc.date : todayStr()}"></div>
+      <div class="field"><label>Weight (lb)</label><input id="dx-w" inputmode="decimal" value="${v(sc ? sc.weight : lastW ? S.weights[lastW] : '')}"></div></div>
+    <div class="grid2"><div class="field"><label>Body fat (%)</label><input id="dx-bf" inputmode="decimal" value="${v(sc && sc.bf)}"></div>
+      <div class="field"><label>Fat mass (lb) · blank = weight × %</label><input id="dx-fat" inputmode="decimal" value="${v(sc && sc.fat)}"></div></div>
+    <div class="grid2"><div class="field"><label>Fat-free mass (lb)</label><input id="dx-ffm" inputmode="decimal" value="${v(sc && sc.ffm)}"></div>
+      <div class="field"><label>Lean soft tissue (lb)</label><input id="dx-lst" inputmode="decimal" value="${v(sc && sc.lst)}"></div></div>
+    <div class="field"><label>Visceral fat (g)</label><input id="dx-vis" inputmode="decimal" value="${v(sc && sc.visceral)}"></div>
+    <div class="field"><label>Notes</label><input id="dx-note" value="${esc(sc ? sc.note || '' : '')}" maxlength="200"></div>
+    <div class="btn-row">${sc ? '<button class="btn danger" id="dx-del">Delete</button>' : ''}<button class="btn primary" id="dx-save">Save</button></div>`);
+  $('#dx-save', el).onclick = () => {
+    const date = $('#dx-date', el).value, wt = numOrNull($('#dx-w', el).value), bf = numOrNull($('#dx-bf', el).value), ffm = numOrNull($('#dx-ffm', el).value);
+    if (!/^\d{4}-\d\d-\d\d$/.test(date)) { toast('Pick the scan date'); return; }
+    if (!wt || !ffm) { toast('Enter at least the weight and the fat-free mass'); return; }
+    if (bf != null && bf > 70) { toast('Body fat is a percent, like 29.6'); return; }
+    const rec = { id: sc ? sc.id : 'x' + uid(), date, weight: wt, bf, fat: numOrNull($('#dx-fat', el).value), ffm, lst: numOrNull($('#dx-lst', el).value), visceral: numOrNull($('#dx-vis', el).value), note: $('#dx-note', el).value.trim().slice(0, 200) };
+    if (sc) Object.assign(sc, rec); else S.dexa.push(rec);
+    save(); closeLayer(); setTimeout(() => { closeLayer(); setTimeout(dexaSheet, 280); refresh(); }, 260); toast('Scan saved');
+  };
+  const del = $('#dx-del', el);
+  if (del) del.onclick = () => { S.dexa = S.dexa.filter((x) => x.id !== sc.id); save(); closeLayer(); setTimeout(() => { closeLayer(); setTimeout(dexaSheet, 280); refresh(); }, 260); toast('Scan deleted'); };
+}
+/* the coach's view of your scans */
+function dexaContext() {
+  const list = dexaList(); if (!list.length) return undefined;
+  const base = list[0], last = list[list.length - 1], c = dexaCalc(last, base), r = (n) => (n == null ? undefined : Math.round(n * 10) / 10);
+  return { scans: list.length, latest_date: last.date, weight_lb: last.weight, body_fat_pct: last.bf, fat_mass_lb: r(c.fat), fat_free_mass_lb: last.ffm, visceral_fat_g: last.visceral, ffmi_adjusted: r(c.ffmi), fat_free_mass_to_target_lb: r(c.toTarget), fat_change_since_baseline_lb: r(c.dFat), fat_free_change_since_baseline_lb: r(c.dFfm), next_planned_scan: S.plan && S.plan.checkinScan && !list.some((x) => x.date >= S.plan.checkinScan) ? S.plan.checkinScan : undefined };
+}
+
 /* ---------- HISTORY ---------- */
 function viewHistory() {
   const days = Object.keys(S.log).filter((d) => S.log[d].length).sort().reverse();
@@ -418,6 +481,7 @@ function viewHistory() {
   const hit = (d) => { const t = dayTotals(d), T = targetsOn(d); return t.k >= T.k * 0.95 && t.p >= T.p * 0.95; };
   let html = `<div class="top"><div><h1>History</h1><div class="sub">${days.length} days logged</div></div></div>`;
   if (S.plan) html += `<button class="card coach-card" data-act="open-checkins"><span class="coach-ic" style="font-size:20px">⚖</span><span style="flex:1;min-width:0"><b>Weekly check-ins</b><span class="small muted" style="display:block">Weight average vs your target, and when to adjust calories</span></span><span class="muted">›</span></button>`;
+  if (S.plan || S.dexa.length) html += `<button class="card coach-card" data-act="open-dexa"><span class="coach-ic" style="font-size:20px">▤</span><span style="flex:1;min-width:0"><b>DEXA scans</b><span class="small muted" style="display:block">${S.dexa.length ? `${S.dexa.length} scan${S.dexa.length === 1 ? '' : 's'} · latest ${dayName(dexaList().pop().date, { month: 'short', day: 'numeric' })}` : 'Body fat, fat-free mass, visceral fat over time'}</span></span><span class="muted">›</span></button>`;
   html += `<div class="card"><h2>Last 7 days${wk.length ? ` · ${wk.length} logged` : ''}</h2>${wk.length ? `
     <div class="stat"><div><b>${fmtK(avg('k'))}</b><span>avg kcal<br>target ${fmtK(avgT('k'))}</span></div>
     <div><b class="p-c">${fmtK(avg('p'))} g</b><span>avg protein<br>target ${fmtK(avgT('p'))} g</span></div>
@@ -750,6 +814,7 @@ function planContext(date) {
     targets_by_day_type: { lifting_day: tg(p.lift), off_day: tg(p.off) },
     weight: { logged_today_lb: wtOn(date) || undefined, target_today_lb: r1x(weightTargetOn(date)), last_7_day_average_lb: r1x(avgWeight(date) || null), start_lb: p.startWeight, goal_lb: p.goalWeight, planned_loss_pct_per_week: r1x(p.pace * 100) },
     check_ins: rows.slice(-4).map((r) => ({ week: r.k, complete: r.complete, avg_weight_lb: r1x(r.avg), target_by_end_of_week_lb: r1x(r.target), change_vs_previous_lb: r1x(r.change), avg_kcal: r.kcal == null ? undefined : Math.round(r.kcal), avg_protein_g: r1x(r.protein), days_logged: r.logged })),
+    dexa: dexaContext(),
     calorie_adjustment_due: adv.kind === 'add' || adv.kind === 'cut' ? adv.text : undefined,
     pace_note: adv.kind === 'wait' || adv.kind === 'none' ? adv.text : undefined,
   };
@@ -973,6 +1038,7 @@ function ensureWorkouts() {
   if (!S.coachStyle || typeof S.coachStyle !== 'object') S.coachStyle = { preset: 'default', custom: '', principles: '' };
   if (!Array.isArray(S.knowledge)) S.knowledge = [];
   if (!S.weights || typeof S.weights !== 'object') S.weights = {};
+  if (!Array.isArray(S.dexa)) S.dexa = [];
   return w;
 }
 const W = () => ensureWorkouts();
@@ -1896,6 +1962,7 @@ function applyPlanFile(o) {
   if (o.routine && Array.isArray(o.routine.days) && o.routine.days.length) { w.oldRoutine = w.routine; w.routine = JSON.parse(JSON.stringify(o.routine)); }
   for (const [k, v] of Object.entries(o.baseline || {})) if (Array.isArray(v) && v.length) w.baseline[k] = v;
   for (const [d, v] of Object.entries(o.weights || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v > 0 && !S.weights[d]) S.weights[d] = v;
+  for (const sc of o.dexa || []) if (sc && /^\d{4}-\d\d-\d\d$/.test(sc.date) && !S.dexa.some((x) => x.date === sc.date)) S.dexa.push({ ...sc, id: 'x' + uid() });
   save(); refresh(); toast('Program loaded', () => undoImport());
 }
 const hint = (fromMacros, k) => `Your macros add up to <b>${fmtK(fromMacros)} kcal</b>${Math.abs(fromMacros - k) > 40 ? ` (target is ${fmtK(k)}). <button class="ghost" style="padding:0" data-act="sync-kcal">Set calories to ${fmtK(fromMacros)}</button>` : ' — matches your calorie target.'}`;
@@ -1987,6 +2054,7 @@ function mergeBackup(o) {
   let addedWeights = 0;
   for (const [d, v] of Object.entries(o.weights || {})) if (v > 0 && !S.weights[d]) { S.weights[d] = v; addedWeights++; }
   if (o.plan && !S.plan) S.plan = o.plan;
+  for (const sc of o.dexa || []) if (sc && sc.date && !S.dexa.some((x) => x.date === sc.date)) { S.dexa.push({ ...sc, id: 'x' + uid() }); addedWeights++; }
   let addedDocs = 0; // knowledge-base documents, matched by title so importing twice never duplicates them
   for (const d of o.knowledge || []) if (d && d.title && typeof d.text === 'string' && d.text.trim() && !S.knowledge.some((x) => x.title === d.title) && kbTotal() + d.text.length <= KB_MAX) { S.knowledge.push({ id: 'k' + uid(), title: String(d.title).slice(0, 80), text: d.text, on: d.on !== false, ts: Date.now() }); addedDocs++; }
   save(); refresh();
@@ -2054,6 +2122,9 @@ const actions = {
   'weight-save': () => saveWeight(),
   'weight-edit': () => { weightEdit = true; refresh(); const i = $('#wt-in'); if (i) { i.focus(); i.select(); } },
   'open-checkins': () => checkinsSheet(),
+  'open-dexa': () => dexaSheet(),
+  'dexa-add': () => { closeLayer(); setTimeout(() => dexaForm(null), 280); },
+  'dexa-edit': (el) => { const id = el.dataset.id; closeLayer(); setTimeout(() => dexaForm(id), 280); },
   'adjust-apply': (el) => applyAdjust(+el.dataset.delta, +el.dataset.week),
   'plan-load': () => { const f = $('#plan-file'); if (f) f.click(); },
   'w-start': (el) => startSession(el.dataset.day, todayStr()),
