@@ -1965,6 +1965,7 @@ function viewSettings() {
     <button class="btn block" style="margin-top:8px" data-act="export-workouts">Export workouts for Excel (CSV)</button>
     <input type="file" id="import-file" accept=".json,application/json" hidden>
     <div class="small muted" style="margin-top:10px" id="persist-note"></div></div>
+  <div class="card"><h2>App version</h2><div class="small muted" style="margin-bottom:10px">If the app looks out of date, this fetches the newest copy. Your food log, workouts and settings are not touched.</div><button class="btn block" data-act="refresh-app">Update the app now</button></div>
   <div class="card" id="install-card" hidden><h2>Install</h2><button class="btn primary block" data-act="install">Install app on this phone</button></div>`;
 }
 const planHint = (p) => ['lift', 'off'].map((kk) => { const t = p[kk], m = t.p * 4 + t.c * 4 + t.f * 9; return `${kk === 'lift' ? 'Lifting' : 'Off'} day macros add up to ${fmtK(m)} kcal${Math.abs(m - t.k) > 40 ? ` (target ${fmtK(t.k)})` : ''}`; }).join(' · ');
@@ -2158,6 +2159,10 @@ const actions = {
   'merge-json': () => $('#merge-file').click(),
   'undo-import': () => askConfirm('Undo the last import and go back to exactly what the app held before it?', 'Undo', () => undoImport()),
   'goto-train': () => { tab = 'train'; window.scrollTo(0, 0); render(); },
+  'refresh-app': async () => {
+    try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { /* reload anyway */ }
+    toast('Updating…'); setTimeout(() => location.reload(), 400);
+  },
   'weight-save': () => saveWeight(),
   'weight-edit': () => { weightEdit = true; refresh(); const i = $('#wt-in'); if (i) { i.focus(); i.select(); } },
   'open-checkins': () => checkinsSheet(),

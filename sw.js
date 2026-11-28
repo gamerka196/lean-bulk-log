@@ -1,12 +1,13 @@
 // Offline cache: serve from cache instantly, refresh it in the background.
-const V = 'lbl-v22';
+const V = 'lbl-v23';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'seed.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // 'reload' skips the browser's own HTTP cache, so a new version never installs stale copies of the app files
+  e.waitUntil(caches.open(V).then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,7 +25,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => {
-      const net = fetch(req)
+      const net = fetch(req.mode === 'navigate' || req.destination ? new Request(req.url, { cache: 'no-cache' }) : req) // always ask the server whether the file changed
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
