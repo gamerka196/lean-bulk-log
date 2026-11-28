@@ -1,0 +1,621 @@
+{
+ "lbl": "plan",
+ "v": 1,
+ "plan": {
+  "name": "Fat-loss cut",
+  "start": "2026-11-30",
+  "startDate": "2026-11-27",
+  "liftDays": [
+   3,
+   5,
+   6,
+   0
+  ],
+  "lift": {
+   "k": 2105,
+   "p": 182,
+   "c": 222,
+   "f": 54
+  },
+  "off": {
+   "k": 1755,
+   "p": 182,
+   "c": 135,
+   "f": 54
+  },
+  "startWeight": 198.9,
+  "pace": 0.0075,
+  "goalWeight": 179.615,
+  "checkinDow": 0,
+  "adjAfterWeek": 0,
+  "adjLog": [],
+  "rules": [
+   "Double progression: stay inside the rep range. When EVERY working set reaches the TOP of the range with good form and 1–2 reps left in the tank, add weight next session: +10 lb on squat, deadlift, RDL, leg press and hip thrust; +5 lb on bench, rows, pulldowns and machines; +5 lb on dumbbells. If you miss the bottom of the range, repeat the weight.",
+   "Straight sets: the same weight on every working set. Only working sets are logged, never warm-ups.",
+   "In a calorie deficit, holding your weights while losing fat is a win, and adding reps at the same weight counts as progress.",
+   "The schedule is fixed to weekdays: Wed Lower A, Fri Upper A, Sat Lower B, Sun Upper B; Tue cardio 30–40 min, Thu optional easy cardio, Mon full rest. Legs and shoulders are the priority. If only 3 days are possible, never skip a session and never drop a lower day: rotate Lower A, Upper A, Lower B, then start next week with Upper B.",
+   "Calories follow the CALENDAR: lifting days (Wed, Fri, Sat, Sun) get the higher target, off days (Mon, Tue, Thu) the lower one; protein is the same every day. The 7-day average is what matters. Close enough day to day is within about 5 g protein or fat, 15 g carbs and 50 kcal of target.",
+   "Judge body weight by the weekly AVERAGE, never a single day. Weeks 1–2 drop faster (water and stored carbs), so judge the pace from week 3. From week 3: if the loss is under about 1 lb/week for 2 weeks in a row, cut 150 kcal (taken from carbs); if it is over about 2 lb/week, add 150 kcal. If strength drops on several main lifts for 2+ weeks, add 100–150 kcal from carbs on lifting days.",
+   "Chicken and beef in the food list and meal plan are COOKED weights.",
+   "Daily supplements: creatine 5 g (every day, including off days), fish oil 2 capsules, magnesium glycinate 200 mg in the evening."
+  ],
+  "heightCm": 188,
+  "ffmTarget": 155,
+  "checkinScan": "2027-02-22",
+  "scanGoal": "Goal for the week-12 scan (1.5 lb/week pace): fat mass down ~15 lb or more, fat-free mass ≥ ~140 lb (creatine water may add a little), visceral fat heading toward ~500 g."
+ },
+ "routine": {
+  "v": 5,
+  "fixed": true,
+  "days": [
+   {
+    "id": "lower-a",
+    "dow": 3,
+    "name": "Lower A",
+    "sub": "squat + quads",
+    "exercises": [
+     {
+      "id": "c-back-squat",
+      "name": "Back Squat",
+      "sets": 4,
+      "range": [
+       6,
+       8
+      ],
+      "jump": 10,
+      "restSec": 150,
+      "rest": "2–3 min",
+      "variants": [],
+      "note": "Main lift"
+     },
+     {
+      "id": "c-romanian-deadlift",
+      "name": "Romanian Deadlift",
+      "sets": 3,
+      "range": [
+       8,
+       10
+      ],
+      "jump": 10,
+      "restSec": 120,
+      "rest": "2 min",
+      "variants": [],
+      "note": ""
+     },
+     {
+      "id": "c-leg-press",
+      "name": "Leg Press",
+      "sets": 3,
+      "range": [
+       10,
+       12
+      ],
+      "jump": 10,
+      "restSec": 120,
+      "rest": "2 min",
+      "variants": [],
+      "note": ""
+     },
+     {
+      "id": "c-leg-extension",
+      "name": "Leg Extension",
+      "sets": 3,
+      "range": [
+       12,
+       15
+      ],
+      "jump": 5,
+      "restSec": 90,
+      "rest": "90 s",
+      "variants": [],
+      "note": ""
+     },
+     {
+      "id": "c-standing-calf-raise",
+      "name": "Standing Calf Raise",
+      "sets": 4,
+      "range": [
+       10,
+       15
+      ],
+      "jump": 5,
+      "restSec": 75,
+      "rest": "60–90 s",
+      "variants": [],
+      "note": "Full stretch at the bottom, 1 s pause"
+     },
+     {
+      "id": "c-db-lateral-raise",
+      "name": "DB Lateral Raise",
+      "sets": 3,
+      "range": [
+       12,
+       15
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": "Shoulder priority add-on"
+     }
+    ]
+   },
+   {
+    "id": "upper-a",
+    "dow": 5,
+    "name": "Upper A",
+    "sub": "shoulder focus",
+    "exercises": [
+     {
+      "id": "c-seated-db-shoulder-press",
+      "name": "Seated DB Shoulder Press",
+      "sets": 4,
+      "range": [
+       6,
+       10
+      ],
+      "jump": 5,
+      "restSec": 150,
+      "rest": "2–3 min",
+      "variants": [],
+      "note": "Main lift"
+     },
+     {
+      "id": "c-lat-pulldown",
+      "name": "Lat Pulldown",
+      "sets": 4,
+      "range": [
+       8,
+       10
+      ],
+      "jump": 5,
+      "restSec": 120,
+      "rest": "2 min",
+      "variants": [],
+      "note": ""
+     },
+     {
+      "id": "c-incline-db-press",
+      "name": "Incline DB Press",
+      "sets": 3,
+      "range": [
+       8,
+       10
+      ],
+      "jump": 5,
+      "restSec": 120,
+      "rest": "2 min",
+      "variants": [],
+      "note": "Weight per dumbbell"
+     },
+     {
+      "id": "c-single-arm-db-row",
+      "name": "Single-Arm DB Row",
+      "sets": 3,
+      "range": [
+       8,
+       10
+      ],
+      "jump": 5,
+      "restSec": 90,
+      "rest": "90 s",
+      "variants": [],
+      "note": "Each arm"
+     },
+     {
+      "id": "c-cable-lateral-raise",
+      "name": "Cable Lateral Raise",
+      "sets": 3,
+      "range": [
+       12,
+       15
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": "Each arm"
+     },
+     {
+      "id": "c-face-pull",
+      "name": "Face Pull",
+      "sets": 3,
+      "range": [
+       12,
+       15
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": "Rear delts"
+     },
+     {
+      "id": "c-overhead-cable-triceps-ext",
+      "name": "Overhead Cable Triceps Ext.",
+      "sets": 2,
+      "range": [
+       10,
+       12
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": ""
+     }
+    ]
+   },
+   {
+    "id": "lower-b",
+    "dow": 6,
+    "name": "Lower B",
+    "sub": "hinge + glutes/hamstrings",
+    "exercises": [
+     {
+      "id": "c-deadlift",
+      "name": "Deadlift",
+      "sets": 3,
+      "range": [
+       5,
+       6
+      ],
+      "jump": 10,
+      "restSec": 180,
+      "rest": "3 min",
+      "variants": [],
+      "note": "Main lift, from the floor"
+     },
+     {
+      "id": "c-bulgarian-split-squat",
+      "name": "Bulgarian Split Squat",
+      "sets": 3,
+      "range": [
+       8,
+       10
+      ],
+      "jump": 5,
+      "restSec": 120,
+      "rest": "2 min",
+      "variants": [],
+      "note": "Weight per dumbbell, reps per leg"
+     },
+     {
+      "id": "c-seated-leg-curl",
+      "name": "Seated Leg Curl",
+      "sets": 3,
+      "range": [
+       10,
+       12
+      ],
+      "jump": 5,
+      "restSec": 90,
+      "rest": "90 s",
+      "variants": [],
+      "note": ""
+     },
+     {
+      "id": "c-hip-thrust",
+      "name": "Hip Thrust",
+      "sets": 3,
+      "range": [
+       10,
+       12
+      ],
+      "jump": 10,
+      "restSec": 90,
+      "rest": "90 s",
+      "variants": [],
+      "note": "Barbell"
+     },
+     {
+      "id": "c-seated-calf-raise",
+      "name": "Seated Calf Raise",
+      "sets": 3,
+      "range": [
+       12,
+       15
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": ""
+     },
+     {
+      "id": "c-reverse-pec-deck",
+      "name": "Reverse Pec Deck",
+      "sets": 3,
+      "range": [
+       12,
+       15
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": "Shoulder priority add-on"
+     },
+     {
+      "id": "c-hanging-leg-raise",
+      "name": "Hanging Leg Raise",
+      "sets": 3,
+      "range": [
+       10,
+       15
+      ],
+      "jump": 0,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": "Bodyweight (0 = no added weight)"
+     }
+    ]
+   },
+   {
+    "id": "upper-b",
+    "dow": 0,
+    "name": "Upper B",
+    "sub": "chest/back + side delts",
+    "exercises": [
+     {
+      "id": "c-flat-barbell-bench-press",
+      "name": "Flat Barbell Bench Press",
+      "sets": 4,
+      "range": [
+       6,
+       8
+      ],
+      "jump": 5,
+      "restSec": 150,
+      "rest": "2–3 min",
+      "variants": [],
+      "note": "Main lift"
+     },
+     {
+      "id": "c-seated-cable-row",
+      "name": "Seated Cable Row",
+      "sets": 4,
+      "range": [
+       8,
+       10
+      ],
+      "jump": 5,
+      "restSec": 120,
+      "rest": "2 min",
+      "variants": [],
+      "note": "Replaces T-bar row (not at your gym)"
+     },
+     {
+      "id": "c-machine-shoulder-press",
+      "name": "Machine Shoulder Press",
+      "sets": 3,
+      "range": [
+       10,
+       12
+      ],
+      "jump": 5,
+      "restSec": 90,
+      "rest": "90 s",
+      "variants": [],
+      "note": "Shoulder priority"
+     },
+     {
+      "id": "c-weighted-dips",
+      "name": "Weighted Dips",
+      "sets": 3,
+      "range": [
+       6,
+       10
+      ],
+      "jump": 5,
+      "restSec": 120,
+      "rest": "2 min",
+      "variants": [],
+      "note": "Added weight"
+     },
+     {
+      "id": "c-db-lateral-raise-upper-b",
+      "name": "DB Lateral Raise",
+      "sets": 4,
+      "range": [
+       12,
+       15
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": "Shoulder priority"
+     },
+     {
+      "id": "c-db-curl",
+      "name": "DB Curl",
+      "sets": 3,
+      "range": [
+       8,
+       12
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": "Weight per dumbbell"
+     },
+     {
+      "id": "c-cable-push-down",
+      "name": "Cable Push-down",
+      "sets": 2,
+      "range": [
+       10,
+       12
+      ],
+      "jump": 5,
+      "restSec": 60,
+      "rest": "60 s",
+      "variants": [],
+      "note": ""
+     }
+    ]
+   }
+  ],
+  "rest": {
+   "1": "Rest. Full rest after three gym days in a row.",
+   "2": "Cardio, 30–40 min steady state. Incline walk or bike.",
+   "4": "Optional cardio, 30–40 min easy pace. Skip it if your legs are still sore."
+  },
+  "tip": "Only 3 days this week? Don’t skip a session: rotate Lower A → Upper A → Lower B, then start next week with Upper B. Never drop a lower day."
+ },
+ "baseline": {
+  "c-back-squat": [
+   160,
+   160,
+   160,
+   160
+  ],
+  "c-romanian-deadlift": [
+   184,
+   184,
+   184
+  ],
+  "c-leg-press": [
+   275,
+   275,
+   275
+  ],
+  "c-leg-extension": [
+   150,
+   150,
+   150
+  ],
+  "c-standing-calf-raise": [
+   230,
+   230,
+   230,
+   230
+  ],
+  "c-db-lateral-raise": [
+   20,
+   20,
+   20
+  ],
+  "c-seated-db-shoulder-press": [
+   60,
+   60,
+   60,
+   60
+  ],
+  "c-lat-pulldown": [
+   120,
+   120,
+   120,
+   120
+  ],
+  "c-incline-db-press": [
+   60,
+   60,
+   60
+  ],
+  "c-single-arm-db-row": [
+   65,
+   65,
+   65
+  ],
+  "c-cable-lateral-raise": [
+   25,
+   25,
+   25
+  ],
+  "c-face-pull": [
+   50,
+   50,
+   50
+  ],
+  "c-overhead-cable-triceps-ext": [
+   60,
+   60
+  ],
+  "c-deadlift": [
+   205,
+   205,
+   205
+  ],
+  "c-bulgarian-split-squat": [
+   25,
+   25,
+   25
+  ],
+  "c-seated-leg-curl": [
+   165,
+   165,
+   165
+  ],
+  "c-hip-thrust": [
+   154,
+   154,
+   154
+  ],
+  "c-seated-calf-raise": [
+   250,
+   250,
+   250
+  ],
+  "c-reverse-pec-deck": [
+   150,
+   150,
+   150
+  ],
+  "c-flat-barbell-bench-press": [
+   194,
+   194,
+   194,
+   194
+  ],
+  "c-seated-cable-row": [
+   135,
+   135,
+   135,
+   135
+  ],
+  "c-machine-shoulder-press": [
+   130,
+   130,
+   130
+  ],
+  "c-weighted-dips": [
+   30,
+   30,
+   30
+  ],
+  "c-db-lateral-raise-upper-b": [
+   20,
+   20,
+   20,
+   20
+  ],
+  "c-db-curl": [
+   35,
+   35,
+   35
+  ],
+  "c-cable-push-down": [
+   65,
+   65
+  ]
+ },
+ "weights": {
+  "2026-11-27": 198.9
+ },
+ "dexa": [
+  {
+   "date": "2026-11-27",
+   "weight": 198.9,
+   "bf": 29.6,
+   "fat": 58.8,
+   "ffm": 140.1,
+   "lst": 133.8,
+   "visceral": 748.0,
+   "note": "Baseline — BodyStats Toronto, Hologic"
+  }
+ ]
+}

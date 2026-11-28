@@ -1971,7 +1971,7 @@ function viewSettings() {
 const planHint = (p) => ['lift', 'off'].map((kk) => { const t = p[kk], m = t.p * 4 + t.c * 4 + t.f * 9; return `${kk === 'lift' ? 'Lifting' : 'Off'} day macros add up to ${fmtK(m)} kcal${Math.abs(m - t.k) > 40 ? ` (target ${fmtK(t.k)})` : ''}`; }).join(' · ');
 function planCardHtml() {
   const p = S.plan, WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const load = `<button class="btn block" data-act="plan-load" style="margin-top:10px">${p ? 'Load a new program file…' : 'Load program file…'}</button><input type="file" id="plan-file" accept=".json,application/json" hidden>`;
+  const load = `<button class="btn primary block" data-act="plan-fetch" style="margin-top:10px">${p ? 'Reload the program from GitHub' : 'Load the program from GitHub'}</button><button class="btn block" data-act="plan-load" style="margin-top:8px">${p ? 'Load a program file…' : 'Load a program file…'}</button><input type="file" id="plan-file" accept=".json,application/json" hidden>`;
   if (!p) return `<div class="card"><h2>Program</h2><div class="small muted">Load your program file to switch from one daily target to lifting-day and off-day targets, fixed weekly sessions with rep ranges, and weekly check-ins.</div>${load}</div>`;
   const cell = (kind, m) => `<input type="number" inputmode="decimal" data-pt="${kind}.${m}" value="${p[kind][m]}" aria-label="${kind === 'lift' ? 'Lifting day' : 'Off day'} ${m}">`;
   return `<div class="card"><h2>${esc(p.name)} · from ${dayName(p.start, { month: 'short', day: 'numeric' })}</h2>
@@ -2172,6 +2172,7 @@ const actions = {
   'adjust-apply': (el) => applyAdjust(+el.dataset.delta, +el.dataset.week),
   'strength-apply': (el) => applyStrength(+el.dataset.delta, +el.dataset.week),
   'plan-load': () => { const f = $('#plan-file'); if (f) f.click(); },
+  'plan-fetch': () => { fetch('cut-plan.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('missing'); return r.blob(); }).then(loadPlanFile).catch(() => toast('Couldn’t reach the program on GitHub. Check your connection.')); },
   'w-start': (el) => startSession(el.dataset.day, todayStr()),
   'w-open': (el) => openWorkout(el.dataset.d),
   'w-finish': () => finishSheet(),
