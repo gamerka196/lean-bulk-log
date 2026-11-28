@@ -550,7 +550,7 @@ let foodQ = '';
 function viewFoods() {
   const issues = findIssues().length;
   return `<div class="top"><div><h1>Foods</h1><div class="sub">${S.foods.length} in your database</div></div>
-    <div style="display:flex;gap:8px"><button class="btn" data-act="scan-label" aria-label="Scan a nutrition label" style="padding:10px 12px;color:var(--accent)">${CAMERA_SVG}</button><button class="btn primary" data-act="new-food">+ New</button></div></div>
+    <div style="display:flex;gap:8px"><button class="btn" data-act="scan-label" aria-label="Scan a label or photograph a meal" style="padding:10px 12px;color:var(--accent)">${CAMERA_SVG}</button><button class="btn primary" data-act="new-food">+ New</button></div></div>
     <div style="padding:10px 14px 0"><div class="search"><input id="food-q" type="search" placeholder="Search foods…" value="${esc(foodQ)}" autocomplete="off"></div></div>
     <button class="card coach-card" data-act="open-check" style="margin-top:10px"><span class="coach-ic" style="font-size:20px">${issues ? '!' : '✓'}</span><span style="flex:1;min-width:0"><b>Check my database</b><span class="small muted" style="display:block">${issues ? `${issues} thing${issues === 1 ? '' : 's'} to review — wrong calories, duplicates` : 'Nothing to review right now'}</span></span><span class="muted">›</span></button>
     <div class="list" id="food-list"></div>`;
@@ -565,14 +565,14 @@ function renderFoodList() {
   $('#food-list').innerHTML = list.map((f) => foodRow(f)).join('') || '<div class="empty">No matches.</div>';
 }
 
-function openFoodForm(food, { fromAdd = false, prefill = null, banner = '', photo = '' } = {}) {
+function openFoodForm(food, { fromAdd = false, prefill = null, banner = '', photo = '', title = '', logAfter = false } = {}) {
   const isNew = !food;
   const f = food || { name: addEl ? (addState.q || '') : (tab === 'foods' ? foodQ : ''), serving: '1 serving', k: '', p: '', c: '', f: '', s: 0, cat: 'Other', g: '', ...(prefill || {}) };
   const cats = [...new Set([...S.foods.map((x) => x.cat), 'Other'])].sort();
   const el = openLayer(`
-    ${photo ? `<img class="scan-thumb" src="${photo}" alt="Your label photo">` : ''}
+    ${photo ? `<img class="scan-thumb" src="${photo}" alt="Your photo">` : ''}
     ${banner ? `<div class="notice">${banner}</div>` : ''}
-    <div class="sheet-title">${isNew ? (prefill ? 'Check scanned food' : 'New food') : 'Edit food'}</div>
+    <div class="sheet-title">${title || (isNew ? (prefill ? 'Check scanned food' : 'New food') : 'Edit food')}</div>
     <div class="muted small" style="margin-bottom:12px">Macros are per one serving.${isNew ? '' : ' Past log entries keep the macros they were logged with.'}</div>
     <div class="field"><label>Name</label><input id="ff-name" value="${esc(f.name)}" autocomplete="off"></div>
     <div class="grid2"><div class="field"><label>Serving (e.g. “100 g”, “1 bar”)</label><input id="ff-serving" value="${esc(f.serving)}"></div>
@@ -585,7 +585,7 @@ function openFoodForm(food, { fromAdd = false, prefill = null, banner = '', phot
     <div class="field"><label>Category</label><select id="ff-cat">${cats.map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
     ${isNew ? '' : `<label class="check"><input type="checkbox" id="ff-pin" ${S.pins.includes(f.id) ? 'checked' : ''}> Always show in favourites</label>`}
     ${!isNew && pastCount(f.id) ? `<label class="check"><input type="checkbox" id="ff-hist"> Also update the ${pastCount(f.id)} past log entries with these numbers</label>` : ''}
-    <div class="btn-row">${isNew ? '' : '<button class="btn danger" id="ff-del">Delete</button>'}<button class="btn primary" id="ff-save">Save</button></div>`);
+    <div class="btn-row">${isNew ? '' : '<button class="btn danger" id="ff-del">Delete</button>'}<button class="btn primary" id="ff-save">${logAfter ? 'Save &amp; log it' : 'Save'}</button></div>`);
   const v = (id) => $(id, el).value.trim();
   const n = (id) => { const x = parseFloat(v(id)); return Number.isFinite(x) && x >= 0 ? x : 0; };
   $('#ff-save', el).onclick = () => {
@@ -626,7 +626,7 @@ function openAdd() {
   addState = { q: '', cat: 'All' };
   addEl = openLayer(`
     <div class="add-head"><div class="search"><input id="q" type="search" placeholder="Search foods…" autocomplete="off"></div>
-      <button class="icon-btn" data-act="scan-label" aria-label="Scan a nutrition label" style="color:var(--accent)">${CAMERA_SVG}</button><button class="ghost" data-act="close-layer">Done</button></div>
+      <button class="icon-btn" data-act="scan-label" aria-label="Scan a label or photograph a meal" style="color:var(--accent)">${CAMERA_SVG}</button><button class="ghost" data-act="close-layer">Done</button></div>
     <div class="add-body" id="add-body"></div><div class="add-foot" id="add-foot"></div>`, { full: true });
   $('#q', addEl).addEventListener('input', (e) => { addState.q = e.target.value; renderAddBody(); });
   renderAddBody(); renderAddFoot();
@@ -759,6 +759,32 @@ function scanSetupSheet() {
     <div class="btn-row"><button class="btn" data-act="close-layer">Not now</button><button class="btn primary" data-act="scan-go-settings">Open settings</button></div>`);
 }
 
+let scanMode = 'label', scanHint = '';
+function scanChooser() {
+  openLayer(`<div class="sheet-title">What are you photographing?</div>
+    <div class="list" style="margin:12px 0 0">
+      <button class="row" data-act="scan-kind" data-kind="label"><div class="row-main"><div class="name">Nutrition label</div><div class="sub">Reads the printed numbers exactly</div></div><span class="muted">›</span></button>
+      <button class="row" data-act="scan-kind" data-kind="dish"><div class="row-main"><div class="name">Meal or dish</div><div class="sub">Claude estimates calories and macros from the photo. Good for restaurant meals.</div></div><span class="muted">›</span></button></div>
+    <div class="field" style="margin-top:12px"><label>For a dish: anything Claude should know? (optional)</label><input id="scan-hint" maxlength="200" placeholder="e.g. Boston Pizza, large, I ate half" autocomplete="off"></div>`);
+}
+/* a dish estimate -> the same check-and-save form as a label, marked as an estimate */
+function dishToForm(x) {
+  const num = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);
+  const k = Math.round(num(x.calories)), p = r1(num(x.protein_g)), c = r1(num(x.carbs_g)), f = r1(num(x.fat_g));
+  let name = String(x.name || '').trim().slice(0, 70) || 'Meal';
+  if (!/\(est\.\)$/i.test(name)) name += ' (est.)';
+  if (S.foods.some((y) => y.name.toLowerCase() === name.toLowerCase())) name += ` · ${dayName(todayStr(), { month: 'short', day: 'numeric' })}`;
+  const prefill = { name, serving: String(x.portion || '').trim().slice(0, 60) || '1 serving', g: num(x.grams) || '', k, p, c, f, s: r1(num(x.sugar_g)), cat: 'Prepared Meals' };
+  const lo = Math.round(num(x.calories_low)), hi = Math.round(num(x.calories_high));
+  const items = (x.items || []).filter((i) => i && i.name).map((i) => `${esc(i.name)}${num(i.grams) ? ` ~${fmt(num(i.grams))} g` : ''} (${fmtK(num(i.calories))} kcal)`);
+  const warn = [];
+  const calc = p * 4 + c * 4 + f * 9;
+  if (Math.abs(calc - k) > Math.max(40, k * 0.2)) warn.push(`Calories (${k}) don't match the macros (~${Math.round(calc)}). Fix whichever you trust less.`);
+  if (x.confidence !== 'high') warn.push(`Claude wasn't sure (${esc(x.confidence)} confidence) about the portion or ingredients.`);
+  if (x.notes) warn.push(esc(x.notes));
+  return { prefill, banner: `<b>An estimate from a photo, not a measurement.</b> Restaurant dishes are often off by 20–30%.${lo && hi ? `<div>Likely range: ${fmtK(lo)}–${fmtK(hi)} kcal.</div>` : ''}${items.length ? `<div class="small">Claude saw: ${items.join(' · ')}</div>` : ''}${warn.map((m) => `<div>⚠ ${m}</div>`).join('')}<div class="small">Eating only part of it? Save it, then log the fraction (like 0.5) in the next step.</div>` };
+}
+
 function scanPick(gallery) {
   const input = $(gallery ? '#scan-file-gallery' : '#scan-file');
   input.value = '';
@@ -766,8 +792,8 @@ function scanPick(gallery) {
 }
 
 async function handleScan(file) {
-  const cfg = scanCfg();
-  const el = openLayer(`<div class="sheet-title" id="scan-title">Reading label…</div>
+  const cfg = scanCfg(), mode = scanMode, hint = scanHint, dish = mode === 'dish';
+  const el = openLayer(`<div class="sheet-title" id="scan-title">${dish ? 'Estimating your meal…' : 'Reading label…'}</div>
     <div class="muted small" id="scan-status">Preparing photo</div>
     <img id="scan-img" class="scan-thumb" alt="" hidden><div class="spinner" id="scan-spin"></div><div id="scan-actions"></div>`);
   const fail = (msg) => {
@@ -781,15 +807,22 @@ async function handleScan(file) {
     const { b64, blobUrl } = await prepImage(file);
     photoUrl = blobUrl;
     const img = $('#scan-img', el); img.src = blobUrl; img.hidden = false;
-    $('#scan-status', el).textContent = 'Asking Claude to read it…';
+    $('#scan-status', el).textContent = dish ? 'Asking Claude to estimate it. This can take up to a minute.' : 'Asking Claude to read it…';
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 60000);
+    const timer = setTimeout(() => ctrl.abort(), dish ? 100000 : 60000);
     let res;
     try {
-      res = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Token': cfg.token }, body: JSON.stringify({ image: b64, mediaType: 'image/jpeg' }), signal: ctrl.signal });
+      res = await fetch(dish ? cfg.url.replace(/\/+$/, '') + '/dish' : cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Token': cfg.token }, body: JSON.stringify({ image: b64, mediaType: 'image/jpeg', ...(dish && hint ? { hint } : {}) }), signal: ctrl.signal });
     } finally { clearTimeout(timer); }
     const data = await res.json().catch(() => null);
     if (!data || !data.ok) return fail((data && data.error) || `Scan server error (${res.status}).`);
+    if (dish) {
+      if (!data.dish.is_food) return fail('That doesn’t look like food. Try a closer shot of the plate from above.');
+      const { prefill, banner } = dishToForm(data.dish);
+      closeLayer();
+      setTimeout(() => openFoodForm(null, { fromAdd: true, prefill, banner, photo: photoUrl, title: 'Check estimated meal', logAfter: true }), 280);
+      return;
+    }
     if (!data.food.is_nutrition_label) return fail('That doesn’t look like a Nutrition Facts label. Try a closer, flatter shot of the panel.');
     const { prefill, banner } = scannedToForm(data.food);
     const fromAdd = !!addEl;
@@ -2234,7 +2267,8 @@ const actions = {
   'chk-fix': (el) => runCheckFix(+el.dataset.i, el.dataset.fix, el.dataset.id),
   'coach-plan': (el) => applyPlan(+el.dataset.m, +el.dataset.p),
   'coach-clear': () => askConfirm('Clear this conversation?', 'Clear', () => { coachMsgs = []; coachSave(); if (coachEl) renderCoachBody(true); }),
-  'scan-label': () => { if (scanReady()) scanPick(false); else scanSetupSheet(); },
+  'scan-label': () => { if (scanReady()) scanChooser(); else scanSetupSheet(); },
+  'scan-kind': (el) => { scanMode = el.dataset.kind === 'dish' ? 'dish' : 'label'; scanHint = ((($('#scan-hint') || {}).value) || '').trim().slice(0, 200); closeLayer(); setTimeout(() => scanPick(false), 280); },
   'scan-retry': () => { closeLayer(); setTimeout(() => scanPick(false), 280); },
   'scan-gallery': () => { closeLayer(); setTimeout(() => scanPick(true), 280); },
   'scan-manual': () => { const fromAdd = !!addEl; closeLayer(); setTimeout(() => openFoodForm(null, { fromAdd }), 280); },
