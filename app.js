@@ -68,6 +68,10 @@ function totalsOf(entries) {
 }
 const dayTotals = (d) => totalsOf(S.log[d] || []);
 
+/* Days logged before the plan (the old bulk) stay saved in your backups but are hidden from History, the training list and the coach,
+   so old and new numbers never show side by side. histFrom is set once, the first time the app opens with a plan. */
+const histFrom = () => (S.plan && S.plan.histFrom) || '';
+const histOk = (d) => !histFrom() || d >= histFrom() || !!window.__showOldHistory;
 /* ---------- CUT PLAN: targets by day type (calendar), weight target, weekly check-ins ----------
    The numbers themselves come from a private program file (Settings -> Program); nothing personal is in this code. */
 const planOn = (d) => !!(S.plan && S.plan.start && S.plan.lift && S.plan.off && d >= S.plan.start);
@@ -75,11 +79,11 @@ const isLiftDay = (d) => !!(S.plan && (S.plan.liftDays || []).includes(parseYmd(
 /* the targets for a date: the plan's lifting-day or off-day numbers once the plan has started (by weekday, whether or not
    you actually trained), otherwise the single old target. The sugar limit is always the one you set in Settings. */
 function targetsOn(d) {
-  if (!planOn(d)) return S.targets;
+  if (!S.plan || !S.plan.lift || !S.plan.off) return S.targets;
   const p = S.plan[isLiftDay(d) ? 'lift' : 'off'];
   return { k: p.k, p: p.p, c: p.c, f: p.f, s: S.targets.s };
 }
-const dayKind = (d) => (planOn(d) ? (isLiftDay(d) ? 'Lifting day' : 'Off day') : '');
+const dayKind = (d) => (S.plan && S.plan.lift && S.plan.off ? (isLiftDay(d) ? 'Lifting day' : 'Off day') : '');
 const wtOn = (d) => { const v = S.weights && S.weights[d]; return v > 0 ? v : 0; };
 const meanOf = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 /* weight the plan expects by the END of week k (compounding weekly pace, stops at the goal) and for a given day (straight line inside the week) */
@@ -511,7 +515,7 @@ function dexaContext() {
 
 /* ---------- HISTORY ---------- */
 function viewHistory() {
-  const days = Object.keys(S.log).filter((d) => S.log[d].length).sort().reverse();
+  const allDays = Object.keys(S.log).filter((d) => S.log[d].length), days = allDays.filter(histOk).sort().reverse(), hidden = allDays.length - days.length;
   const cut = addDays(todayStr(), -6);
   const wk = days.filter((d) => d >= cut && d <= todayStr());
   const avg = (m) => (wk.length ? wk.reduce((a, d) => a + dayTotals(d)[m], 0) / wk.length : 0);
@@ -534,8 +538,11 @@ function viewHistory() {
       <div class="bar"><i style="width:${Math.min(100, (t.k / T.k) * 100)}%;background:var(--accent)"></i></div>
       <div class="small muted"><span class="p-c">P ${fmtK(t.p)}</span> · <span class="c-c">C ${fmtK(t.c)}</span> · <span class="f-c">F ${fmtK(t.f)}</span></div></div></button>`;
   }
-  if (!days.length) html += `<div class="empty">No history yet.</div>`;
-  return html + `</div>`;
+  if (!days.length) html += `<div class="empty">Your days will show up here as you log them.</div>`;
+  html += `</div>`;
+  if (hidden) html += `<div class="small muted" style="padding:6px 18px 12px">${hidden} earlier day${hidden === 1 ? '' : 's'} from before the cut ${hidden === 1 ? 'is' : 'are'} saved but hidden. <button class="ghost" style="padding:0" data-act="show-old">Show</button></div>`;
+  else if (window.__showOldHistory) html += `<div class="small muted" style="padding:6px 18px 12px">Showing earlier days. <button class="ghost" style="padding:0" data-act="show-old">Hide again</button></div>`;
+  return html;
 }
 
 /* ---------- FOODS ---------- */
@@ -843,7 +850,7 @@ function coachSave() {
 
 /* the plan, as the coach needs it: today's day type, weight vs target, recent check-ins, and whether a calorie change is due */
 function planContext(date) {
-  const p = S.plan; if (!p || !planOn(date)) return undefined;
+  const p = S.plan; if (!p || !p.lift) return undefined;
   const rows = checkinWeeks(), adv = checkinAdvice(rows), r1x = (n) => (n == null ? undefined : Math.round(n * 10) / 10);
   const tg = (t) => ({ kcal: t.k, protein_g: t.p, carbs_g: t.c, fat_g: t.f });
   const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -862,11 +869,11 @@ const planRules = () => (S.plan && Array.isArray(S.plan.rules) ? S.plan.rules.jo
 
 function coachContext(date) {
   const T = targetsOn(date), es = entriesOf(date), t = totalsOf(es), r = (n) => Math.round(n * 10) / 10;
-  const days = [...Array(7)].map((_, i) => addDays(todayStr(), -i - 1)).filter((d) => (S.log[d] || []).length);
+  const days = [...Array(7)].map((_, i) => addDays(todayStr(), -i - 1)).filter((d) => (S.log[d] || []).length && histOk(d));
   const avg = (m) => days.reduce((a, d) => a + dayTotals(d)[m], 0) / days.length;
   return {
     date, isToday: date === todayStr(), localTime: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-    goal: planOn(date) ? S.plan.name.toLowerCase() : S.plan ? `lean bulk (the ${S.plan.name.toLowerCase()} plan starts ${S.plan.start})` : 'lean bulk',
+    goal: S.plan ? S.plan.name.toLowerCase() : 'lean bulk',
     plan: planContext(date),
     targets: { kcal: T.k, protein_g: T.p, carbs_g: T.c, fat_g: T.f, sugar_limit_g: T.s },
     eaten: { kcal: Math.round(t.k), protein_g: r(t.p), carbs_g: r(t.c), fat_g: r(t.f), sugar_g: r(t.s) },
@@ -1077,6 +1084,7 @@ function ensureWorkouts() {
   if (!S.coachStyle || typeof S.coachStyle !== 'object') S.coachStyle = { preset: 'default', custom: '', principles: '' };
   if (!Array.isArray(S.knowledge)) S.knowledge = [];
   if (!S.weights || typeof S.weights !== 'object') S.weights = {};
+  if (S.plan && !S.plan.histFrom) S.plan.histFrom = todayStr();
   if (!Array.isArray(S.dexa)) S.dexa = [];
   return w;
 }
@@ -1341,7 +1349,7 @@ function viewTrain() {
     const isNext = planned && d.id === planned.id && !sess;
     return `<button class="row" data-act="w-start" data-day="${d.id}"><div class="row-main"><div class="name">${i + 1}. ${esc(d.name)}</div><div class="sub">${d.exercises.length} exercises · ${lastBy[d.id] ? 'last ' + dayName(lastBy[d.id], { month: 'short', day: 'numeric' }) : 'not done yet'}</div></div>${isNext ? '<span class="pill on" style="padding:5px 11px;font-size:13px">Up next</span>' : '<span class="ghost" style="padding:0">Start</span>'}</button>`;
   }).join('')}</div>`;
-  const past = Object.keys(w.sessions).sort().reverse().filter((d) => d !== today || w.sessions[d].finishedAt).slice(0, 10);
+  const past = Object.keys(w.sessions).sort().reverse().filter(histOk).filter((d) => d !== today || w.sessions[d].finishedAt).slice(0, 10);
   html += `<div class="list"><div class="list-h"><h2>Recent workouts</h2></div>${past.length ? past.map((d) => { const s = w.sessions[d]; return `<button class="row" data-act="sess-view" data-d="${d}"><div class="row-main"><div class="name">${esc(s.dayName)}</div><div class="sub">${dayName(d, { weekday: 'short', month: 'short', day: 'numeric' })} · ${doneSets(s)} sets</div></div><div class="row-right"><div class="kcal">${fmtK(volumeOf(s))}</div><div class="mini">lb volume</div></div></button>`; }).join('') : '<div class="empty">Your finished workouts show up here.</div>'}</div>`;
   const ids = []; w.routine.days.forEach((d) => d.exercises.forEach((x) => { if (!ids.includes(x.id)) ids.push(x.id); }));
   html += `<div class="list"><div class="list-h"><h2>Exercise progress</h2></div>${ids.map((id) => {
@@ -1935,8 +1943,8 @@ function viewSettings() {
   const last = S.lastBackup ? new Date(S.lastBackup).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'never';
   return `<div class="top"><div><h1>Settings</h1><div class="sub">Everything stays on this phone</div></div></div>
   ${planCardHtml()}
-  <div class="card"><h2>${S.plan ? 'Older single target' : 'Daily targets'}</h2>${S.plan ? '<div class="small muted" style="margin-bottom:8px">Used for days before the plan starts.</div>' : ''}${row('k', 'Calories (kcal)')}${row('p', 'Protein (g)')}${row('c', 'Carbs (g)')}${row('f', 'Fat (g)')}${S.plan ? '' : row('s', 'Sugar limit (g)')}
-    <div class="small muted" id="macro-hint">${hint(kcalFromMacros, T.k)}</div></div>
+  ${S.plan ? '' : `<div class="card"><h2>Daily targets</h2>${row('k', 'Calories (kcal)')}${row('p', 'Protein (g)')}${row('c', 'Carbs (g)')}${row('f', 'Fat (g)')}${row('s', 'Sugar limit (g)')}
+    <div class="small muted" id="macro-hint">${hint(kcalFromMacros, T.k)}</div></div>`}
   <div class="card"><h2>Supplements</h2>${S.supps.map((s) => `<div class="tgt" style="grid-template-columns:1fr auto"><span>${esc(s.name)}${s.dose ? ` <span class="muted small">· ${esc(s.dose)}</span>` : ''}</span><button class="ghost" style="color:var(--danger)" data-act="del-supp" data-id="${s.id}">Remove</button></div>`).join('')}
     <div class="grid2" style="margin-top:8px"><div class="field" style="margin:0"><input id="sp-name" placeholder="Name" autocomplete="off"></div><div class="field" style="margin:0"><input id="sp-dose" placeholder="Dose (optional)" autocomplete="off"></div></div>
     <button class="btn block" style="margin-top:10px" data-act="add-supp">Add supplement</button></div>
@@ -1998,7 +2006,9 @@ function loadPlanFile(file) {
 function applyPlanFile(o) {
   snapshotBefore('program');
   const w = W();
+  const keepFrom = S.plan && S.plan.histFrom;
   S.plan = JSON.parse(JSON.stringify(o.plan));
+  if (keepFrom) S.plan.histFrom = keepFrom; // reloading the program never un-hides old days or hides new ones
   if (o.routine && Array.isArray(o.routine.days) && o.routine.days.length) { w.oldRoutine = w.routine; w.routine = JSON.parse(JSON.stringify(o.routine)); }
   for (const [k, v] of Object.entries(o.baseline || {})) if (Array.isArray(v) && v.length) w.baseline[k] = v;
   for (const [d, v] of Object.entries(o.weights || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v > 0 && !S.weights[d]) S.weights[d] = v;
@@ -2163,6 +2173,7 @@ const actions = {
     try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { /* reload anyway */ }
     toast('Updating…'); setTimeout(() => location.reload(), 400);
   },
+  'show-old': () => { window.__showOldHistory = !window.__showOldHistory; render(); },
   'weight-save': () => saveWeight(),
   'weight-edit': () => { weightEdit = true; refresh(); const i = $('#wt-in'); if (i) { i.focus(); i.select(); } },
   'open-checkins': () => checkinsSheet(),
@@ -2255,7 +2266,7 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset && t.dataset.t) {
     const v = parseFloat(t.value);
-    if (Number.isFinite(v) && v >= 0) { S.targets[t.dataset.t] = v; save(); const T = S.targets; $('#macro-hint').innerHTML = hint(T.p * 4 + T.c * 4 + T.f * 9, T.k); }
+    if (Number.isFinite(v) && v >= 0) { S.targets[t.dataset.t] = v; save(); const T = S.targets; const mh = $('#macro-hint'); if (mh) mh.innerHTML = hint(T.p * 4 + T.c * 4 + T.f * 9, T.k); }
   }
   if (t.dataset && t.dataset.pt && S.plan) {
     const [kind, m] = t.dataset.pt.split('.'), v = parseFloat(t.value);
