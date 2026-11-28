@@ -128,6 +128,43 @@ function checkinAdvice(rows) {
   }
   return { kind: 'ok', text: 'On pace. No change needed.' };
 }
+/* your sheet: "if strength drops on several main lifts for 2+ weeks, add 100-150 kcal from carbs on lifting days".
+   Main lifts = the ten on your Progress tab (squat, bench, deadlift, DB shoulder press, RDL, leg press, pulldown, cable row, hip thrust, split squat), or any exercise flagged main in the program file.
+   A lift counts as dropping when its best estimated 1-rep max of the week fell by more than 1% two weeks running; "several" = at least 3 lifts. */
+const MAIN_LIFT_RE = /back squat|bench press|deadlift|shoulder press|leg press|pulldown|cable row|hip thrust|split squat/i;
+const isMainLift = (ex) => (ex.main != null ? !!ex.main : MAIN_LIFT_RE.test(ex.name) && !/machine/i.test(ex.name));
+function weeklyBest(exId) {
+  const p = S.plan, out = {};
+  for (const [d, sess] of Object.entries(W().sessions)) {
+    if (d < p.start) continue;
+    const e = sess.exercises.find((x) => x.exId === exId); if (!e) continue;
+    const k = Math.floor(Math.round((parseYmd(d) - parseYmd(p.start)) / 864e5) / 7) + 1;
+    for (const st of e.sets) if (st.done) out[k] = Math.max(out[k] || 0, e1rm(numOf(st.w), numOf(st.r)));
+  }
+  return out;
+}
+function strengthAdvice(rows) {
+  const p = S.plan; if (!p) return null;
+  const done = rows.filter((r) => r.complete); if (done.length < 3) return null;
+  const last = done[done.length - 1].k, after = p.strAfterWeek || 0;
+  if (last - 1 <= after) return null; // both drop weeks must come after your last strength-based change
+  const seen = new Set(), dropping = [];
+  for (const d of W().routine.days) for (const ex of d.exercises) {
+    if (seen.has(ex.id) || !isMainLift(ex)) continue; seen.add(ex.id);
+    const b = weeklyBest(ex.id);
+    if (b[last] && b[last - 1] && b[last - 2] && b[last - 1] < b[last - 2] * 0.99 && b[last] < b[last - 1] * 0.99) dropping.push(ex.name);
+  }
+  if (dropping.length < 3) return null;
+  return { kind: 'strength', week: last, lifts: dropping, text: `${dropping.length} main lifts have lost strength two weeks running (${dropping.join(', ')}). Your sheet says add 100–150 kcal from carbs on lifting days.` };
+}
+function applyStrength(delta, week) {
+  const p = S.plan; if (!p) return;
+  const before = JSON.stringify(p);
+  p.lift.k += delta; p.lift.c = Math.max(0, Math.round((p.lift.k - p.lift.p * 4 - p.lift.f * 9) / 4));
+  p.strAfterWeek = week; (p.adjLog = p.adjLog || []).push({ date: todayStr(), delta, week, type: 'lifting days (strength)' });
+  save(); closeLayer(); refresh();
+  toast(`Added ${delta} kcal on lifting days`, () => { S.plan = JSON.parse(before); save(); refresh(); });
+}
 function applyAdjust(delta, week) {
   const p = S.plan; if (!p) return;
   const before = JSON.stringify(p);
@@ -404,8 +441,9 @@ function checkinsSheet() {
   openLayer(`<div class="sheet-title">Weekly check-ins</div>
     <div class="muted small">Weeks run Monday to Sunday. Pace: about ${fmt(p.startWeight * p.pace)} lb a week${p.goalWeight ? ` toward ${fmt(p.goalWeight)} lb` : ''}. Start: ${fmt(p.startWeight)} lb${p.startDate ? ` (${dayName(p.startDate, { month: 'short', day: 'numeric' })})` : ''}.</div>
     <div class="advice ${adv.kind}"><div>${esc(adv.text)}</div>${adv.delta ? `<button class="btn ${adv.delta > 0 ? '' : 'primary'} sm" data-act="adjust-apply" data-delta="${adv.delta}" data-week="${adv.week}" style="margin-top:8px">${adv.delta > 0 ? 'Add' : 'Cut'} 150 kcal on both day types</button>` : ''}</div>
+    ${(() => { const sa = strengthAdvice(rows); return sa ? `<div class="advice add"><div>${esc(sa.text)}</div>${adv.kind === 'cut' ? '<div class="small muted" style="margin-top:6px">Your weight-pace rule above says cut; your sheet does not say which comes first, so choose.</div>' : ''}<div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" data-act="strength-apply" data-delta="100" data-week="${sa.week}">Add 100 kcal</button><button class="btn primary sm" data-act="strength-apply" data-delta="150" data-week="${sa.week}">Add 150 kcal</button></div></div>` : ''; })()}
     <div class="list" style="margin:10px 0 0">${list}</div>
-    <div class="muted small" style="margin-top:10px">If strength drops on several main lifts for 2+ weeks, your sheet says add 100–150 kcal from carbs on lifting days. Calories: lifting ${fmtK(p.lift.k)} · off ${fmtK(p.off.k)}.</div>`);
+    <div class="muted small" style="margin-top:10px">Strength is tracked as your best estimated 1-rep max each week on your main lifts. Calories: lifting ${fmtK(p.lift.k)} · off ${fmtK(p.off.k)}.</div>`);
 }
 
 /* ---------- DEXA SCANS: body composition over time, as on the sheet's DEXA tab ---------- */
@@ -815,6 +853,7 @@ function planContext(date) {
     weight: { logged_today_lb: wtOn(date) || undefined, target_today_lb: r1x(weightTargetOn(date)), last_7_day_average_lb: r1x(avgWeight(date) || null), start_lb: p.startWeight, goal_lb: p.goalWeight, planned_loss_pct_per_week: r1x(p.pace * 100) },
     check_ins: rows.slice(-4).map((r) => ({ week: r.k, complete: r.complete, avg_weight_lb: r1x(r.avg), target_by_end_of_week_lb: r1x(r.target), change_vs_previous_lb: r1x(r.change), avg_kcal: r.kcal == null ? undefined : Math.round(r.kcal), avg_protein_g: r1x(r.protein), days_logged: r.logged })),
     dexa: dexaContext(),
+    strength_drop_due: (strengthAdvice(rows) || {}).text,
     calorie_adjustment_due: adv.kind === 'add' || adv.kind === 'cut' ? adv.text : undefined,
     pace_note: adv.kind === 'wait' || adv.kind === 'none' ? adv.text : undefined,
   };
@@ -2126,6 +2165,7 @@ const actions = {
   'dexa-add': () => { closeLayer(); setTimeout(() => dexaForm(null), 280); },
   'dexa-edit': (el) => { const id = el.dataset.id; closeLayer(); setTimeout(() => dexaForm(id), 280); },
   'adjust-apply': (el) => applyAdjust(+el.dataset.delta, +el.dataset.week),
+  'strength-apply': (el) => applyStrength(+el.dataset.delta, +el.dataset.week),
   'plan-load': () => { const f = $('#plan-file'); if (f) f.click(); },
   'w-start': (el) => startSession(el.dataset.day, todayStr()),
   'w-open': (el) => openWorkout(el.dataset.d),

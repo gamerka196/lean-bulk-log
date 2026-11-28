@@ -1,0 +1,2 @@
+
+**DEXA scans** (History → DEXA scans): each scan stores weight, body fat %, fat mass (weight × % unless typed), fat-free mass, lean soft tissue and visceral fat. The app works out FFMI (height-adjusted), fat-free mass still to gain toward your target, and change since the baseline scan, and reminds you of the planned check-in scan. The baseline scan and planned date come in with the program file. The coach sees the latest scan.
