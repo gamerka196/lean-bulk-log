@@ -1999,7 +1999,7 @@ function loadPlanFile(file) {
     let o;
     try { o = JSON.parse(rd.result); if (!o || o.lbl !== 'plan' || !o.plan || !o.plan.lift || !o.plan.off || !o.plan.start) throw new Error('bad'); } catch (e) { toast('That file is not a program file'); return; }
     const days = o.routine && Array.isArray(o.routine.days) ? o.routine.days : [], nEx = days.reduce((n, d) => n + (d.exercises || []).length, 0);
-    askConfirm(`Load “${o.plan.name}”? From ${dayName(o.plan.start, { month: 'short', day: 'numeric' })} your targets become ${fmtK(o.plan.lift.k)} kcal on lifting days and ${fmtK(o.plan.off.k)} on off days${days.length ? `, and your routine becomes ${days.length} sessions on fixed weekdays (${nEx} exercises). Your old routine and every log stay saved` : ''}${S.plan ? '. This replaces the plan numbers you have now, including any calorie adjustments' : ''}. You can undo it.`, 'Load program', () => applyPlanFile(o));
+    askConfirm(`Load “${o.plan.name}”? From ${dayName(o.plan.start, { month: 'short', day: 'numeric' })} your targets become ${fmtK(o.plan.lift.k)} kcal on lifting days and ${fmtK(o.plan.off.k)} on off days${days.length ? `, and your routine becomes ${days.length} sessions on fixed weekdays (${nEx} exercises). Your old routine and every log stay saved` : ''}${S.plan ? '. This replaces the plan numbers you have now, including any calorie adjustments' : ''}${Array.isArray(o.supplements) && o.supplements.length ? `. Your supplements become: ${o.supplements.map((x) => `${x.name}${x.dose ? ' ' + x.dose : ''}`).join(', ')}` : ''}. You can undo it.`, 'Load program', () => applyPlanFile(o));
   };
   rd.readAsText(file);
 }
@@ -2013,6 +2013,10 @@ function applyPlanFile(o) {
   for (const [k, v] of Object.entries(o.baseline || {})) if (Array.isArray(v) && v.length) w.baseline[k] = v;
   for (const [d, v] of Object.entries(o.weights || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v > 0 && !S.weights[d]) S.weights[d] = v;
   for (const sc of o.dexa || []) if (sc && /^\d{4}-\d\d-\d\d$/.test(sc.date) && !S.dexa.some((x) => x.date === sc.date)) S.dexa.push({ ...sc, id: 'x' + uid() });
+  if (Array.isArray(o.supplements) && o.supplements.length) { // the checklist becomes the sheet's list; matching ones keep their id so past ticks stay
+    const pick = (n) => S.supps.find((x) => { const a = x.name.toLowerCase(), b = n.toLowerCase(); return a.includes(b) || b.includes(a) || (b.startsWith('omega') && /omega|fish/.test(a)); });
+    S.supps = o.supplements.filter((x) => x && x.name).map((x) => { const hit = pick(String(x.name)); return { id: hit ? hit.id : 's' + uid(), name: String(x.name).slice(0, 40), dose: String(x.dose || '').slice(0, 40) }; });
+  }
   save(); refresh(); toast('Program loaded', () => undoImport());
 }
 const hint = (fromMacros, k) => `Your macros add up to <b>${fmtK(fromMacros)} kcal</b>${Math.abs(fromMacros - k) > 40 ? ` (target is ${fmtK(k)}). <button class="ghost" style="padding:0" data-act="sync-kcal">Set calories to ${fmtK(fromMacros)}</button>` : ' — matches your calorie target.'}`;

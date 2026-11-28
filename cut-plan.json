@@ -617,5 +617,19 @@
    "visceral": 748.0,
    "note": "Baseline — BodyStats Toronto, Hologic"
   }
+ ],
+ "supplements": [
+  {
+   "name": "Creatine",
+   "dose": "5 g"
+  },
+  {
+   "name": "Omega-3",
+   "dose": "2 capsules"
+  },
+  {
+   "name": "Magnesium",
+   "dose": "200 mg · evening"
+  }
  ]
 }
