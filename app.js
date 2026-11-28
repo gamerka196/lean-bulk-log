@@ -348,7 +348,7 @@ function viewToday() {
   const R = 54, C = 2 * Math.PI * R;
   const mac = (m, label) => {
     const rem = T[m] - t[m];
-    return `<div class="mac ${m}"><div class="hd"><span class="l">${label}</span><span class="r">${fmt(t[m])} / ${T[m]} g</span></div>
+    return `<div class="mac ${m}" data-act="macro-detail" data-m="${m}" role="button" tabindex="0" aria-label="${label}: what contributed today"><div class="hd"><span class="l">${label}</span><span class="r">${fmt(t[m])} / ${T[m]} g</span></div>
       <div class="bar"><i style="width:${Math.min(100, (t[m] / T[m]) * 100)}%"></i></div>
       <div class="small muted" style="margin-top:3px">${rem >= 0 ? `${fmt(rem)} g left` : `${fmt(-rem)} g over`}</div></div>`;
   };
@@ -367,10 +367,10 @@ function viewToday() {
   if (stale) html += `<div class="card banner"><div><b>Back up your data</b><div class="small muted">It only lives on this phone.</div></div><button class="btn primary" data-act="export-json">Export</button></div>`;
 
   html += `<div class="card">${kind ? `<div class="daykind ${isLiftDay(d) ? 'lift' : 'off'}">${kind} · ${fmtK(T.k)} kcal</div>` : ''}<div class="sum">
-    <div class="ringbox"><svg class="ring" viewBox="0 0 140 140"><circle class="ring-bg" cx="70" cy="70" r="${R}"/><circle class="ring-fg ${over ? 'over' : ''}" cx="70" cy="70" r="${R}" stroke-dasharray="${pct * C} ${C}" transform="rotate(-90 70 70)"/></svg>
+    <div class="ringbox" data-act="macro-detail" data-m="k" role="button" tabindex="0" aria-label="Calories: what contributed today"><svg class="ring" viewBox="0 0 140 140"><circle class="ring-bg" cx="70" cy="70" r="${R}"/><circle class="ring-fg ${over ? 'over' : ''}" cx="70" cy="70" r="${R}" stroke-dasharray="${pct * C} ${C}" transform="rotate(-90 70 70)"/></svg>
       <div class="ringtxt"><b>${fmtK(Math.abs(left))}</b><span>${over ? 'kcal over' : 'kcal left'}</span></div></div>
-    <div class="macros">${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}</div></div>
-    <div class="sugar"><span>${fmtK(t.k)} of ${fmtK(T.k)} kcal</span><span>Sugar ${fmt(t.s)} / ${T.s} g</span></div></div>`;
+    <div class="macros">${mac('p', 'Protein')}${mac('c', 'Carbs')}${mac('f', 'Fat')}${mac('s', 'Sugar')}</div></div>
+    <div class="sugar"><span>${fmtK(t.k)} of ${fmtK(T.k)} kcal</span><span>Tap a bar to see what it came from</span></div></div>`;
 
   html += weightCard(d);
   const pd = plannedDay(d), ss = sessionOn(d), fixed = !!W().routine.fixed, rn = restNote(d);
@@ -399,6 +399,34 @@ function viewToday() {
     html += `</div>`;
   }
   return html;
+}
+
+/* ---------- BREAKDOWN: which foods made up today's calories, protein, carbs, fat or sugar ---------- */
+const MACRO_INFO = { k: { name: 'Calories', unit: 'kcal' }, p: { name: 'Protein', unit: 'g' }, c: { name: 'Carbs', unit: 'g' }, f: { name: 'Fat', unit: 'g' }, s: { name: 'Sugar', unit: 'g' } };
+function macroBreakdown(date, m) {
+  const groups = new Map();
+  for (const e of entriesOf(date)) {
+    const v = (e.per[m] || 0) * e.qty, key = e.foodId || e.name;
+    const g = groups.get(key) || { name: e.name, v: 0, n: 0, last: e };
+    g.v += v; g.n++; g.last = e; groups.set(key, g);
+  }
+  const rows = [...groups.values()].sort((a, b) => b.v - a.v);
+  return { rows: rows.filter((r) => r.v > 0.05), none: rows.filter((r) => r.v <= 0.05).length, total: rows.reduce((a, r) => a + r.v, 0) };
+}
+function macroSheet(m) {
+  const info = MACRO_INFO[m]; if (!info) return;
+  const d = viewDate, T = targetsOn(d), { rows, none, total } = macroBreakdown(d, m), tg = T[m];
+  const left = tg - total, limit = m === 's';
+  const val = (v) => (m === 'k' ? `${fmtK(v)} kcal` : `${fmt(v)} g`);
+  openLayer(`<div class="sheet-title">${info.name} · ${relLabel(d).toLowerCase()}</div>
+    <div class="bk-sum"><b class="${m === 'k' ? '' : m + '-c'}">${val(total)}</b><span class="muted">of ${val(tg)}${limit ? ' limit' : ''} · ${left >= 0 ? `${val(left)} left` : `${val(-left)} over`}</span></div>
+    ${rows.length ? `<div style="margin-top:4px">${rows.map((r) => {
+      const share = total > 0 ? (r.v / total) * 100 : 0;
+      return `<div class="bk-row"><div class="bk-top"><b>${esc(r.name)}${r.n > 1 ? ` <span class="muted small">×${r.n} entries</span>` : ''}</b><span class="bk-val">${val(r.v)}</span></div>
+        <div class="bk-bar"><i style="width:${Math.max(2, share)}%"></i></div>
+        <div class="small muted">${Math.round(share)}% of today's ${info.name.toLowerCase()}${r.n === 1 ? ` · ${esc(amountLabel(r.last))}` : ''}</div></div>`;
+    }).join('')}</div>` : `<div class="empty">${entriesOf(d).length ? `Nothing you logged today has any ${info.name.toLowerCase()}.` : 'Nothing logged yet.'}</div>`}
+    ${none && rows.length ? `<div class="small muted" style="margin-top:8px">${none} other food${none === 1 ? '' : 's'} had none.</div>` : ''}`);
 }
 
 /* ---------- WEIGHT: morning weigh-in card and weekly check-ins ---------- */
@@ -2212,6 +2240,7 @@ const actions = {
     toast('Updating…'); setTimeout(() => location.reload(), 400);
   },
   'show-old': () => { window.__showOldHistory = !window.__showOldHistory; render(); },
+  'macro-detail': (el) => macroSheet(el.dataset.m),
   'weight-save': () => saveWeight(),
   'weight-edit': () => { weightEdit = true; refresh(); const i = $('#wt-in'); if (i) { i.focus(); i.select(); } },
   'open-checkins': () => checkinsSheet(),

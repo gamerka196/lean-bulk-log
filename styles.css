@@ -1,14 +1,14 @@
 :root {
   --bg: #0f1115; --card: #181b21; --card2: #1f232b; --line: #272c35;
   --text: #eceff4; --muted: #8b93a1; --accent: #3ddc84; --accent-ink: #06210f;
-  --p: #5aa9ff; --c: #ffb454; --f: #ff7a90; --warn: #ffb454; --danger: #ff6b6b;
+  --p: #5aa9ff; --c: #ffb454; --f: #ff7a90; --s: #b78cff; --warn: #ffb454; --danger: #ff6b6b;
   --tab-h: 62px;
 }
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #f3f5f8; --card: #ffffff; --card2: #eef1f5; --line: #dfe3ea;
     --text: #151922; --muted: #667085; --accent: #17a359; --accent-ink: #ffffff;
-    --p: #2a7de1; --c: #d98a1b; --f: #e0405a; --warn: #c97b10; --danger: #d92d2d;
+    --p: #2a7de1; --c: #d98a1b; --f: #e0405a; --s: #7a4fd1; --warn: #c97b10; --danger: #d92d2d;
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -271,3 +271,18 @@ a.src-link:active { background: var(--card2); }
 .xprog { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
 .xprog.up { color: var(--accent); font-weight: 600; }
 .src-badge.program { background: color-mix(in srgb, var(--accent) 18%, var(--card)); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); color: var(--accent); }
+
+/* sugar is the fourth bar; every macro bar and the calorie ring open a breakdown of what contributed */
+.mac.s .l, .s-c { color: var(--s); } .mac.s i { background: var(--s); }
+.mac[data-act], .ringbox[data-act] { cursor: pointer; border-radius: 10px; }
+.mac[data-act]:active, .ringbox[data-act]:active { opacity: .7; }
+.mac .hd .l::after { content: " ›"; color: var(--muted); font-weight: 400; }
+.bk-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bk-row:last-child { border-bottom: 0; }
+.bk-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.bk-top b { min-width: 0; overflow-wrap: anywhere; }
+.bk-val { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bk-bar { height: 6px; border-radius: 6px; background: var(--card2); margin: 6px 0 2px; overflow: hidden; }
+.bk-bar i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
+.bk-sum { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 4px; }
+.bk-sum b { font-size: 24px; letter-spacing: -.3px; }
