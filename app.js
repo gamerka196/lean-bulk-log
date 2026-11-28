@@ -1227,7 +1227,7 @@ function viewTrain() {
     const rows = w.routine.days.slice().sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7)).map((d) => {
       const date = addDays(mon, (d.dow + 6) % 7);
       const did = Object.keys(w.sessions).find((x) => x >= mon && x <= sun && w.sessions[x].dayId === d.id && doneSets(w.sessions[x]) > 0);
-      const st = did ? 'done' : date === today ? 'today' : date < today ? 'missed' : 'next';
+      const st = did ? 'done' : date === today ? 'today' : date < today && (!S.plan || date >= S.plan.start) ? 'missed' : 'next'; // days before the plan starts are not "missed"
       const tag = { done: '<span class="pill on" style="padding:5px 11px;font-size:13px">✓ Done</span>', today: '<span class="pill on" style="padding:5px 11px;font-size:13px">Today</span>', missed: '<span class="pill" style="padding:5px 11px;font-size:13px;color:var(--warn)">Missed</span>', next: '<span class="ghost" style="padding:0">Start</span>' }[st];
       return `<button class="row" data-act="w-start" data-day="${d.id}"><div class="row-main"><div class="name">${WD[d.dow]} · ${esc(d.name)}</div><div class="sub">${esc(d.sub || '')}${d.sub ? ' · ' : ''}${d.exercises.length} exercises${lastBy[d.id] ? ' · last ' + dayName(lastBy[d.id], { month: 'short', day: 'numeric' }) : ''}</div></div>${tag}</button>`;
     }).join('');
