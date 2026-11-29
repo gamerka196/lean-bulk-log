@@ -29,6 +29,138 @@
   "checkinDow": 0,
   "adjAfterWeek": 0,
   "adjLog": [],
+  "strength": [
+   {
+    "id": "c-back-squat",
+    "name": "Back Squat",
+    "base": 204.0,
+    "target": 314.0,
+    "tiers": [
+     182.0,
+     242.0,
+     314.0,
+     395.0,
+     482.0
+    ]
+   },
+   {
+    "id": "c-flat-barbell-bench-press",
+    "name": "Flat Barbell Bench Press",
+    "base": 256.8,
+    "target": 260.5,
+    "tiers": [
+     136.0,
+     179.0,
+     231.0,
+     290.0,
+     353.0
+    ]
+   },
+   {
+    "id": "c-deadlift",
+    "name": "Deadlift",
+    "base": 258.0,
+    "target": 365.0,
+    "tiers": [
+     214.0,
+     283.0,
+     365.0,
+     458.0,
+     556.0
+    ]
+   },
+   {
+    "id": "c-seated-db-shoulder-press",
+    "name": "Seated DB Shoulder Press",
+    "base": 76.0,
+    "target": 74.0,
+    "tiers": [
+     37.0,
+     53.0,
+     74.0,
+     99.0,
+     125.0
+    ]
+   },
+   {
+    "id": "c-romanian-deadlift",
+    "name": "Romanian Deadlift",
+    "base": 245.0,
+    "target": 294.0,
+    "tiers": [
+     158.0,
+     219.0,
+     294.0,
+     381.0,
+     473.0
+    ]
+   },
+   {
+    "id": "c-leg-press",
+    "name": "Leg Press",
+    "base": 393.0,
+    "target": 542.0,
+    "tiers": [
+     264.0,
+     388.0,
+     542.0,
+     722.0,
+     917.0
+    ]
+   },
+   {
+    "id": "c-lat-pulldown",
+    "name": "Lat Pulldown",
+    "base": 165.0,
+    "target": 196.0,
+    "tiers": [
+     111.0,
+     150.0,
+     196.0,
+     249.0,
+     305.0
+    ]
+   },
+   {
+    "id": "c-seated-cable-row",
+    "name": "Seated Cable Row",
+    "base": 180.0,
+    "target": 204.0,
+    "tiers": [
+     112.0,
+     154.0,
+     204.0,
+     261.0,
+     322.0
+    ]
+   },
+   {
+    "id": "c-hip-thrust",
+    "name": "Hip Thrust",
+    "base": 221.0,
+    "target": 354.0,
+    "tiers": [
+     141.0,
+     233.0,
+     354.0,
+     501.0,
+     665.0
+    ]
+   },
+   {
+    "id": "c-bulgarian-split-squat",
+    "name": "Bulgarian Split Squat",
+    "base": 36.0,
+    "target": 78.0,
+    "tiers": [
+     32.0,
+     52.0,
+     78.0,
+     110.0,
+     145.0
+    ]
+   }
+  ],
   "rules": [
    "Training follows Alex Leonidas's logic: 2 sets per exercise, stopped 0–1 reps before failure (isolation lifts may go to failure), rest 2–5 minutes on the big lifts. Only working sets are logged, never warm-ups.",
    "Squat, deadlift and bench: set 1 is a TOP SET of 4–6 reps (target 5; 4 or more counts) and set 2 is a BACK-DOWN set of 5–8 reps (target 8), about 10% lighter. They run in 3-week waves, +5 lb a week; each new wave starts 5 lb above the last.",

@@ -156,6 +156,26 @@ function weekHit(exId, k) { // did you hit the sheet's targets for this lift in 
   }
   return any;
 }
+/* your Progress tab: estimated 1-rep max = weight x (1 + reps / 30) (Epley), best set of any plan week, compared with the baseline and the Strength Level target.
+   "Level now" is where the higher of the baseline and your best sits in the five tiers on the Targets tab (190 lb row). Dumbbell lifts are per dumbbell. */
+const STRENGTH_TIERS = ['Beginner', 'Novice', 'Intermediate', 'Advanced', 'Elite'];
+function strengthRows() {
+  const p = S.plan; if (!p || !Array.isArray(p.strength)) return [];
+  return p.strength.map((t) => {
+    const wk = weeklyBest(t.id), vals = Object.values(wk), best = vals.length ? Math.max(...vals) : 0, cur = Math.max(t.base || 0, best);
+    let lvl = 'Below beginner'; (t.tiers || []).forEach((v, i) => { if (cur >= v) lvl = STRENGTH_TIERS[i]; });
+    const next = (t.tiers || []).findIndex((v) => cur < v);
+    return { ...t, best, cur, lvl, gap: Math.max(0, t.target - cur), pct: Math.max(0, Math.min(100, Math.round((cur / t.target) * 100))), nextTier: next >= 0 ? { name: STRENGTH_TIERS[next], at: t.tiers[next] } : null, gain: best > t.base ? best - t.base : 0 };
+  });
+}
+function strengthList() {
+  const rows = strengthRows(); if (!rows.length) return '';
+  return `<div class="list"><div class="list-h"><h2>Strength vs targets</h2></div>${rows.map((r) => `<button class="row" data-act="ex-progress" data-id="${esc(r.id)}" style="flex-wrap:wrap"><div class="row-main"><div class="name">${esc(r.name)}</div>
+      <div class="sub" style="white-space:normal;overflow:visible;text-overflow:clip">${r.gap ? `Estimated max ${fmtK(r.cur)} lb · target ${fmtK(r.target)} · ${fmtK(r.gap)} to go` : `Estimated max ${fmtK(r.cur)} lb · target ${fmtK(r.target)} reached ✓`}${r.gain ? ` · +${fmtK(r.gain)} since the cut began` : ''}</div></div>
+      <span class="pill ${r.gap ? '' : 'on'}" style="padding:4px 10px;font-size:12.5px">${esc(r.lvl)}</span>
+      <div class="bk-bar" style="flex-basis:100%;margin:8px 0 0"><i style="width:${r.pct}%"></i></div></button>`).join('')}
+    <div class="small muted" style="padding:6px 18px 4px">Estimated 1-rep max = weight × (1 + reps ÷ 30), best set of any week since the plan started. Targets and levels are the Strength Level numbers on your sheet. Dumbbell lifts are per dumbbell; machine numbers vary by gym.</div></div>`;
+}
 function strengthAdvice(rows) {
   const p = S.plan; if (!p) return null;
   const done = rows.filter((r) => r.complete); if (done.length < 3) return null;
@@ -933,6 +953,7 @@ function planContext(date) {
     weight: { logged_today_lb: wtOn(date) || undefined, target_today_lb: r1x(weightTargetOn(date)), last_7_day_average_lb: r1x(avgWeight(date) || null), start_lb: p.startWeight, goal_lb: p.goalWeight, planned_loss_pct_per_week: r1x(p.pace * 100) },
     check_ins: rows.slice(-4).map((r) => ({ week: r.k, complete: r.complete, avg_weight_lb: r1x(r.avg), target_by_end_of_week_lb: r1x(r.target), change_vs_previous_lb: r1x(r.change), avg_kcal: r.kcal == null ? undefined : Math.round(r.kcal), avg_protein_g: r1x(r.protein), days_logged: r.logged })),
     dexa: dexaContext(),
+    strength_vs_targets: strengthRows().map((r) => ({ lift: r.name, estimated_1rm_lb: Math.round(r.cur), target_lb: r.target, to_go_lb: Math.round(r.gap), level_now: r.lvl, next_level: r.nextTier ? `${r.nextTier.name} at ${r.nextTier.at} lb` : undefined })),
     strength_drop_due: (strengthAdvice(rows) || {}).text,
     calorie_adjustment_due: adv.kind === 'add' || adv.kind === 'cut' ? adv.text : undefined,
     pace_note: adv.kind === 'wait' || adv.kind === 'none' ? adv.text : undefined,
@@ -1498,6 +1519,7 @@ function viewTrain() {
   }).join('')}</div>`;
   const past = Object.keys(w.sessions).sort().reverse().filter(histOk).filter((d) => d !== today || w.sessions[d].finishedAt).slice(0, 10);
   html += `<div class="list"><div class="list-h"><h2>Recent workouts</h2></div>${past.length ? past.map((d) => { const s = w.sessions[d]; return `<button class="row" data-act="sess-view" data-d="${d}"><div class="row-main"><div class="name">${esc(s.dayName)}</div><div class="sub">${dayName(d, { weekday: 'short', month: 'short', day: 'numeric' })} · ${doneSets(s)} sets</div></div><div class="row-right"><div class="kcal">${fmtK(volumeOf(s))}</div><div class="mini">lb volume</div></div></button>`; }).join('') : '<div class="empty">Your finished workouts show up here.</div>'}</div>`;
+  html += strengthList();
   const ids = []; w.routine.days.forEach((d) => d.exercises.forEach((x) => { if (!ids.includes(x.id)) ids.push(x.id); }));
   html += `<div class="list"><div class="list-h"><h2>Exercise progress</h2></div>${ids.map((id) => {
     const ex = findExercise(id); let top = '';
