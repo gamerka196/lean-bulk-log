@@ -134,7 +134,7 @@ function checkinAdvice(rows) {
 }
 /* your sheet: "if strength drops on several main lifts for 2+ weeks, add 100-150 kcal from carbs on lifting days".
    Main lifts = the ten on your Progress tab (squat, bench, deadlift, DB shoulder press, RDL, leg press, pulldown, cable row, hip thrust, split squat), or any exercise flagged main in the program file.
-   A lift counts as dropping when its best estimated 1-rep max of the week fell by more than 1% two weeks running; "several" = at least 3 lifts. */
+   A lift counts as dropping when it missed the sheet's targets two weeks running (lifts on the 12-week plan), or, for any other lift, its best estimated 1-rep max of the week fell by more than 1% two weeks running; "several" = at least 3 lifts. */
 const MAIN_LIFT_RE = /back squat|bench press|deadlift|shoulder press|leg press|pulldown|cable row|hip thrust|split squat/i;
 const isMainLift = (ex) => (ex.main != null ? !!ex.main : MAIN_LIFT_RE.test(ex.name) && !/machine/i.test(ex.name));
 function weeklyBest(exId) {
@@ -147,6 +147,15 @@ function weeklyBest(exId) {
   }
   return out;
 }
+function weekHit(exId, k) { // did you hit the sheet's targets for this lift in plan week k? null = no scheduled session that week
+  const p = S.plan; let any = null;
+  for (const [d, sess] of Object.entries(W().sessions)) {
+    if (d < p.start || Math.floor(Math.round((parseYmd(d) - parseYmd(p.start)) / 864e5) / 7) + 1 !== k) continue;
+    const e = sess.exercises.find((x) => x.exId === exId && x.tgt && x.sets.some((st) => st.done)); if (!e) continue;
+    any = any === true || metTarget(e);
+  }
+  return any;
+}
 function strengthAdvice(rows) {
   const p = S.plan; if (!p) return null;
   const done = rows.filter((r) => r.complete); if (done.length < 3) return null;
@@ -155,11 +164,13 @@ function strengthAdvice(rows) {
   const seen = new Set(), dropping = [];
   for (const d of W().routine.days) for (const ex of d.exercises) {
     if (seen.has(ex.id) || !isMainLift(ex)) continue; seen.add(ex.id);
+    const h1 = weekHit(ex.id, last), h0 = weekHit(ex.id, last - 1);
+    if (h1 !== null && h0 !== null) { if (h1 === false && h0 === false) dropping.push(ex.name); continue; } // lifts on the 12-week plan: judged by the sheet's targets, so a wave's planned drop-back never looks like lost strength
     const b = weeklyBest(ex.id);
     if (b[last] && b[last - 1] && b[last - 2] && b[last - 1] < b[last - 2] * 0.99 && b[last] < b[last - 1] * 0.99) dropping.push(ex.name);
   }
   if (dropping.length < 3) return null;
-  return { kind: 'strength', week: last, lifts: dropping, text: `${dropping.length} main lifts have lost strength two weeks running (${dropping.join(', ')}). Your sheet says add 100–150 kcal from carbs on lifting days.` };
+  return { kind: 'strength', week: last, lifts: dropping, text: `${dropping.length} main lifts have missed their targets or lost strength two weeks running (${dropping.join(', ')}). Your sheet says add 100–150 kcal from carbs on lifting days.` };
 }
 function applyStrength(delta, week) {
   const p = S.plan; if (!p) return;
@@ -1215,6 +1226,70 @@ function progression(ex, last) {
   const hitTop = last.length >= ex.sets && last.every((s) => numOf(s.r) >= hi);
   return { hitTop, jump, hi, up: hitTop && jump > 0 };
 }
+/* ---------- 12-WEEK SCHEDULE (the Alex Leonidas plan on your sheet) ----------
+   An exercise with ex.sched has an exact [weight, reps] target for every set, every week. It stays on a week until you hit it:
+   every set hit -> next week's row, anything missed -> the same row again. The week is stored on each logged exercise (e.wk, with its targets in e.tgt),
+   so it never depends on the calendar. Past the sheet's last row the same rules carry on: waves +5 lb a week, double progression +1 rep a week then the step.
+   ex.off is a deload you accepted (lb, usually negative): it shifts every target for that lift only. */
+const round5 = (x) => Math.floor(x / 5 + 0.5) * 5;
+function nextRow(ex, row) {
+  const hi = ex.range[1], lo = ex.range[0], step = ex.jump || 0, reps = row.map((x) => x[1]), mn = Math.min(...reps);
+  if (mn < hi) { const i = reps.indexOf(mn); return row.map((x, j) => (j === i ? [x[0], x[1] + 1] : [x[0], x[1]])); } // +1 rep, set 1 first
+  return step > 0 ? row.map((x) => [x[0] + step, lo]) : row.map((x) => [x[0], x[1]]); // both sets at the top: add the weight, restart at the bottom
+}
+function schedRow(ex, wk) {
+  const sc = ex.sched; if (!Array.isArray(sc) || !sc.length) return null;
+  if (wk < sc.length) return sc[wk];
+  if (ex.wave) { const top = sc[0][0][0] + 5 * (Math.floor(wk / 3) + (wk % 3)); return [[top, sc[0][0][1]], [round5(top * 0.9), sc[0][1] ? sc[0][1][1] : 8]]; }
+  let row = sc[sc.length - 1]; for (let i = sc.length; i <= wk; i++) row = nextRow(ex, row);
+  return row;
+}
+function targetSets(ex, wk) {
+  const row = schedRow(ex, wk); if (!row) return null;
+  return Array.from({ length: ex.sets }, (_, i) => {
+    const [w, r] = row[Math.min(i, row.length - 1)], rg = ex.wave && ex.setRanges ? ex.setRanges[Math.min(i, ex.setRanges.length - 1)] : ex.range;
+    return { w: w > 0 ? Math.max(0, w + (ex.off || 0)) : 0, r, min: ex.wave ? rg[0] : r, lo: rg[0] };
+  });
+}
+function lastPlanned(ex, date) {
+  for (const d of sessionsBefore(date)) {
+    const e = W().sessions[d].exercises.find((x) => x.exId === ex.id && x.tgt && x.sets.some((st) => st.done));
+    if (e) return e;
+  }
+  return null;
+}
+const metTarget = (e) => e.tgt.every((t, i) => { const st = e.sets[i]; return !!st && st.done && numOf(st.w) >= t.w - 1e-6 && numOf(st.r) >= t.min; });
+function weekIdx(ex, date) { const e = lastPlanned(ex, date); return e ? (metTarget(e) ? e.wk + 1 : e.wk) : 0; }
+const dropLb = (top, pct) => Math.max(5, round5(top * pct));
+function liftAdvice(s, date) { // after a workout: your sheet's "below the bottom of the range, drop 5-10%" and "deload just that lift"
+  const out = [];
+  for (const e of s.exercises) {
+    const ex = findExercise(e.exId); if (!ex || !e.tgt || !e.sets.some((x) => x.done)) continue;
+    const top = Math.max(...e.tgt.map((t) => t.w));
+    let low = null;
+    e.tgt.forEach((t, i) => { const x = e.sets[i]; if (!low && x && x.done && numOf(x.r) < t.lo) low = { set: i + 1, reps: numOf(x.r), lo: t.lo }; });
+    if (low) out.push({ id: ex.id, name: ex.name, top, text: `${ex.name}: set ${low.set} came in at ${fmt(low.reps)} reps, below the ${low.lo}-rep floor. Your sheet says drop the weight 5–10%.` });
+    else if (!metTarget(e)) {
+      const before = lastPlanned(ex, date);
+      if (before && before.wk === e.wk && !metTarget(before)) out.push({ id: ex.id, name: ex.name, top, text: `${ex.name}: week ${e.wk + 1}’s targets missed twice in a row. Your sheet says deload just this lift.` });
+    }
+  }
+  return out;
+}
+function liftAdviceSheet(list) {
+  const el = openLayer(`<div class="sheet-title">Heads-up on your lifts</div>
+    ${list.map((a, i) => `<div class="advice" data-i="${i}" style="margin:10px 0"><div>${esc(a.text)}</div>${a.top > 0 ? `<div class="btn-row" style="margin-top:8px"><button class="btn sm" data-p="0.05">−5% · ${dropLb(a.top, 0.05)} lb</button><button class="btn sm primary" data-p="0.1">−10% · ${dropLb(a.top, 0.1)} lb</button></div>` : '<div class="small muted" style="margin-top:6px">Bodyweight lift: stay at the same reps and build them back up.</div>'}</div>`).join('')}
+    <div class="btn-row"><button class="btn" id="la-skip">Keep my weights</button></div>`);
+  $$('.advice [data-p]', el).forEach((b) => { b.onclick = () => {
+    const card = b.closest('.advice'), a = list[+card.dataset.i], ex = findExercise(a.id); if (!ex) return;
+    const lb = dropLb(a.top, +b.dataset.p), was = ex.off || 0;
+    ex.off = was - lb; save();
+    card.innerHTML = `<div>${esc(a.name)}: ${lb} lb lighter from your next session, and every week after.</div>`;
+    toast(`${a.name} −${lb} lb`, () => { const x = findExercise(a.id); if (x) { x.off = was; if (!x.off) delete x.off; save(); refresh(); } });
+  }; });
+  $('#la-skip', el).onclick = () => closeLayer();
+}
+
 const restFor = (e) => { const ex = findExercise(e.exId); return ex && ex.restSec ? ex.restSec : W().prefs.rest; };
 function prefillSets(ex, v, date, n) {
   const last = priorSets(ex.id, v, date), prog = progression(ex, last);
@@ -1235,6 +1310,11 @@ function prefillSets(ex, v, date, n) {
   return out;
 }
 function buildExercise(ex, date) {
+  if (ex.sched && ex.sched.length) { // follows the sheet's week-by-week targets
+    const wk = weekIdx(ex, date), tg = targetSets(ex, wk), nwList = W().nextWeights[ex.id];
+    delete W().nextWeights[ex.id];
+    return { exId: ex.id, name: ex.name, variant: '', wk, tgt: tg, sets: tg.map((t, i) => ({ w: nwList && nwList[i] !== undefined ? String(nwList[i]) : t.w > 0 ? String(t.w) : '', r: String(t.r), done: false })) };
+  }
   const v = ex.variants.length ? nextVariant(ex, date) : '';
   const sets = prefillSets(ex, v, date, ex.sets);
   delete W().nextWeights[ex.id]; // accepted coach weights are used once, then normal history takes over
@@ -1283,15 +1363,16 @@ function exerciseCard(s, e, ei) {
   const ex = findExercise(e.exId), variants = ex ? ex.variants : [];
   const last = priorSets(e.exId, e.variant, workoutDate), base = W().baseline[e.exId];
   const hint = last && last.length ? `Last time: ${setTxt(last)}` : base && (!variants.length || e.variant === variants[0]) ? `Starting weights from your sheet: ${base.map((x) => fmt(x)).join(' · ')}` : 'First time — enter your weights and reps once.';
-  const prog = ex && ex.range ? progression(ex, last) : null;
-  const target = ex && ex.range ? `Target ${ex.range[0]}–${ex.range[1]} reps${ex.rest ? ` · rest ${ex.rest}` : ''}${ex.note ? ` · ${ex.note}` : ''}` : '';
-  const pline = !ex || !ex.range ? '' : !prog ? 'Straight sets: same weight on every set.' : prog.up ? `Every set reached ${prog.hi} last time, so +${prog.jump} lb today.` : prog.hitTop ? `Every set reached ${prog.hi}: make it harder (reps, tempo or load).` : `Not at ${prog.hi} on every set yet: same weight, add reps.`;
+  const planned = !!(ex && ex.sched && e.tgt), lp = planned ? lastPlanned(ex, workoutDate) : null;
+  const prog = !planned && ex && ex.range ? progression(ex, last) : null;
+  const target = planned ? `Week ${e.wk + 1}${e.wk >= ex.sched.length ? ' (carrying on past the sheet)' : ''} · ${e.tgt.map((t, i) => `${ex.wave ? (i === 0 ? 'top set' : 'back-down') : 'set ' + (i + 1)} ${t.w > 0 ? fmt(t.w) + ' lb' : 'bodyweight'} × ${t.r}${ex.wave && i === 0 ? ` (${t.min}+ counts)` : ''}`).join(' · ')}${ex.rest ? ` · rest ${ex.rest}` : ''}` : ex && ex.range ? `Target ${ex.range[0]}–${ex.range[1]} reps${ex.rest ? ` · rest ${ex.rest}` : ''}${ex.note ? ` · ${ex.note}` : ''}` : '';
+  const pline = planned ? `${lp ? (metTarget(lp) ? `You hit week ${lp.wk + 1}, so on to week ${e.wk + 1}.` : `Week ${lp.wk + 1} wasn’t fully hit, so the same targets again.`) : 'First week of the plan.'}${ex.off ? ` Your weights run ${Math.abs(ex.off)} lb ${ex.off < 0 ? 'below' : 'above'} the sheet.` : ''}` : !ex || !ex.range ? '' : !prog ? 'Straight sets: same weight on every set.' : prog.up ? `Every set reached ${prog.hi} last time, so +${prog.jump} lb today.` : prog.hitTop ? `Every set reached ${prog.hi}: make it harder (reps, tempo or load).` : `Not at ${prog.hi} on every set yet: same weight, add reps.`;
   return `<div class="xcard" data-ei="${ei}">
     <div class="xhead"><b>${esc(e.variant || e.name)}</b><button class="ghost sm0" data-act="ex-progress" data-id="${esc(e.exId)}">History</button></div>
     ${variants.length > 1 ? `<div class="chips" style="margin:6px 0">${variants.map((v) => `<button class="pill sm1 ${v === e.variant ? 'on' : ''}" data-act="w-variant" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : ''}
     ${target ? `<div class="xlast" style="margin-bottom:2px">${esc(target)}</div>` : ''}
-    <div class="xlast">${esc(hint)}</div>
-    ${pline ? `<div class="xprog ${prog && prog.up ? 'up' : ''}">${esc(pline)}</div>` : ''}
+    ${planned && !(last && last.length) ? '' : `<div class="xlast">${esc(hint)}</div>`}
+    ${pline ? `<div class="xprog ${planned ? (lp && metTarget(lp) ? 'up' : '') : prog && prog.up ? 'up' : ''}">${esc(pline)}</div>` : ''}
     <div class="sgrid">
       <div class="lbls"><span></span><span>lb</span><span>reps</span><span></span></div>
       ${e.sets.map((st, si) => `<div class="scol ${st.done ? 'done' : ''}" data-si="${si}"><span class="sn">${si + 1}</span>
@@ -1374,7 +1455,11 @@ function finishSheet() {
   const el = openLayer(`<div class="sheet-title">${n ? 'Finish workout?' : 'No sets logged yet'}</div>
     <div class="muted" style="margin:6px 0 12px">${n} of ${totalSets(s)} sets done · ${fmtK(volumeOf(s))} lb total volume${s.cardioMin ? ` · ${s.cardioMin} min cardio` : ''}</div>
     <div class="btn-row"><button class="btn danger" id="w-discard">Discard</button><button class="btn primary" id="w-save" ${n ? '' : 'disabled'}>Finish</button></div>`);
-  $('#w-save', el).onclick = () => { s.finishedAt = Date.now(); save(); closeLayer(); closeLayer(); toast(`Workout saved · ${n} sets, ${fmtK(volumeOf(s))} lb`); };
+  const date = workoutDate;
+  $('#w-save', el).onclick = () => {
+    s.finishedAt = Date.now(); save(); closeLayer(); closeLayer(); toast(`Workout saved · ${n} sets, ${fmtK(volumeOf(s))} lb`);
+    const adv = liftAdvice(s, date); if (adv.length) setTimeout(() => liftAdviceSheet(adv), 600);
+  };
   $('#w-discard', el).onclick = () => { delete W().sessions[workoutDate]; save(); closeLayer(); closeLayer(); toast('Workout discarded'); };
 }
 
@@ -1537,7 +1622,10 @@ function exerciseHistoryContext() {
       if (recent.length < 6) recent.push({ date, variant: e.variant || undefined, sets: e.sets.filter((s) => s.done).map((s) => `${numOf(s.w)}x${numOf(s.r)}`).join(' ') });
     }
     let next;
-    if (ex.range) { // computed here with your sheet's rule, so the coach quotes it instead of doing the arithmetic
+    if (ex.sched && ex.sched.length) { // the 12-week table: computed here so the coach quotes it instead of doing the arithmetic
+      const tomorrow = addDays(todayStr(), 1), wk = weekIdx(ex, tomorrow), lp = lastPlanned(ex, tomorrow), tg = targetSets(ex, wk);
+      next = { action: 'follow_plan', plan_week: wk + 1, targets: tg.map((t, i) => ({ set: i + 1, weight_lb: t.w, reps: t.r, min_reps_that_count: t.min })), reason: lp ? (metTarget(lp) ? `hit week ${lp.wk + 1}, so week ${wk + 1}'s targets` : `week ${lp.wk + 1} was not fully hit, so the same targets again`) : 'first session: week 1', weights_offset_lb: ex.off || undefined };
+    } else if (ex.range) { // computed here with your sheet's rule, so the coach quotes it instead of doing the arithmetic
       const last = priorSets(ex.id, '', addDays(todayStr(), 1)), prog = progression(ex, last);
       if (!last) next = { action: 'first_session', weights_lb: w.baseline[ex.id] || undefined, reason: 'no history yet: use the starting weights' };
       else if (prog.up) next = { action: 'add_weight', weights_lb: last.map((x) => (numOf(x.w) > 0 ? numOf(x.w) + prog.jump : numOf(x.w))), reason: `every set reached ${prog.hi} reps, so +${prog.jump} lb` };
@@ -1545,7 +1633,7 @@ function exerciseHistoryContext() {
       else next = { action: 'repeat_weight', weights_lb: last.map((x) => numOf(x.w)), reason: `not every set reached ${prog.hi} reps: repeat the weight and add reps` };
     }
     out.push({
-      id: ex.id, name: ex.name, variants: ex.variants.length ? ex.variants : undefined, day: d.name, planned_reps_per_set: repsList(ex),
+      id: ex.id, name: ex.name, variants: ex.variants.length ? ex.variants : undefined, day: d.name, planned_reps_per_set: ex.wave && ex.setRanges ? ex.setRanges.map((r) => `${r[0]}-${r[1]}`) : repsList(ex), plan_kind: ex.wave ? 'wave: top set 4-6 plus back-down 5-8, +5 lb a week in 3-week waves' : ex.sched ? 'double progression from the 12-week table' : undefined,
       rep_range: ex.range || undefined, sets: ex.range ? ex.sets : undefined, weight_jump_lb: ex.range ? ex.jump : undefined, sheet_next_session: next,
       sessions_logged: recent.length, recent_sessions: recent, best_estimated_1rm_lb: Math.round(best) || undefined,
       starting_weights_lb: !recent.length && w.baseline[ex.id] ? w.baseline[ex.id] : undefined,
@@ -2061,7 +2149,7 @@ function loadPlanFile(file) {
     let o;
     try { o = JSON.parse(rd.result); if (!o || o.lbl !== 'plan' || !o.plan || !o.plan.lift || !o.plan.off || !o.plan.start) throw new Error('bad'); } catch (e) { toast('That file is not a program file'); return; }
     const days = o.routine && Array.isArray(o.routine.days) ? o.routine.days : [], nEx = days.reduce((n, d) => n + (d.exercises || []).length, 0);
-    askConfirm(`Load “${o.plan.name}”? From ${dayName(o.plan.start, { month: 'short', day: 'numeric' })} your targets become ${fmtK(o.plan.lift.k)} kcal on lifting days and ${fmtK(o.plan.off.k)} on off days${days.length ? `, and your routine becomes ${days.length} sessions on fixed weekdays (${nEx} exercises). Your old routine and every log stay saved` : ''}${S.plan ? '. This replaces the plan numbers you have now, including any calorie adjustments' : ''}${Array.isArray(o.supplements) && o.supplements.length ? `. Your supplements become: ${o.supplements.map((x) => `${x.name}${x.dose ? ' ' + x.dose : ''}`).join(', ')}` : ''}. You can undo it.`, 'Load program', () => applyPlanFile(o));
+    askConfirm(`Load “${o.plan.name}”? From ${dayName(o.plan.start, { month: 'short', day: 'numeric' })} your targets become ${fmtK(o.plan.lift.k)} kcal on lifting days and ${fmtK(o.plan.off.k)} on off days${days.length ? `, and your routine becomes ${days.length} sessions on fixed weekdays (${nEx} exercises${days.some((d) => (d.exercises || []).some((e) => e.sched)) ? ', with the week-by-week targets from your sheet' : ''}). Your old routine and every log stay saved` : ''}${S.plan ? '. This replaces the plan numbers you have now, including any calorie adjustments' : ''}${Array.isArray(o.supplements) && o.supplements.length ? `. Your supplements become: ${o.supplements.map((x) => `${x.name}${x.dose ? ' ' + x.dose : ''}`).join(', ')}` : ''}. You can undo it.`, 'Load program', () => applyPlanFile(o));
   };
   rd.readAsText(file);
 }
@@ -2071,7 +2159,11 @@ function applyPlanFile(o) {
   const keepFrom = S.plan && S.plan.histFrom;
   S.plan = JSON.parse(JSON.stringify(o.plan));
   if (keepFrom) S.plan.histFrom = keepFrom; // reloading the program never un-hides old days or hides new ones
-  if (o.routine && Array.isArray(o.routine.days) && o.routine.days.length) { w.oldRoutine = w.routine; w.routine = JSON.parse(JSON.stringify(o.routine)); }
+  if (o.routine && Array.isArray(o.routine.days) && o.routine.days.length) {
+    const offs = {}; for (const d of w.routine.days) for (const e of d.exercises) if (e.off) offs[e.id] = e.off; // deloads you accepted survive a reload
+    w.oldRoutine = w.routine; w.routine = JSON.parse(JSON.stringify(o.routine));
+    for (const d of w.routine.days) for (const e of d.exercises) if (offs[e.id]) e.off = offs[e.id];
+  }
   for (const [k, v] of Object.entries(o.baseline || {})) if (Array.isArray(v) && v.length) w.baseline[k] = v;
   for (const [d, v] of Object.entries(o.weights || {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && v > 0 && !S.weights[d]) S.weights[d] = v;
   for (const sc of o.dexa || []) if (sc && /^\d{4}-\d\d-\d\d$/.test(sc.date) && !S.dexa.some((x) => x.date === sc.date)) S.dexa.push({ ...sc, id: 'x' + uid() });
